@@ -9,9 +9,9 @@ from app.config.settings import (
 class MailService:
     async def send_otp(self, email: str, otp: str) -> None:
         message = EmailMessage()
-        message["From"] = f"YOLOGEN Portal <{SMTP_USER}>"
+        message["From"] = f"YOLOgen Portal <{SMTP_USER}>"
         message["To"] = email
-        message["Subject"] = "YOLOGEN password reset code"
+        message["Subject"] = "YOLOgen password reset code"
         message.set_content(
             f"Your code is {otp}. It expires in 10 minutes.\n"
             "If you did not request this, ignore this email.")
@@ -27,7 +27,7 @@ class MailService:
       <tr>
         <td style="padding:20px;background:#8500ff;color:#fff;
                    text-align:center;font-size:19px;font-weight:700">
-          YOLOGEN Portal
+          YOLOgen Portal
         </td>
       </tr>
       <tr>
