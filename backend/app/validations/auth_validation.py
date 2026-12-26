@@ -27,4 +27,6 @@ Mobile = Annotated[str, Field(pattern=r"^[6-9]\d{9}$")]
 Password = Annotated[str, Field(min_length=8, max_length=64),
                      AfterValidator(check_password)]
 CurrentPassword = Annotated[str, Field(min_length=1, max_length=64)]
+LoginId = Annotated[str, Field(min_length=3, max_length=100)]
+Otp = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
 StaffRole = Literal["employee", "counsellor"]
