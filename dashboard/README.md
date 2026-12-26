@@ -4,12 +4,23 @@ React, TypeScript, Vite, and Tailwind CSS frontend for the YOLO Recruitment Port
 
 ## Run locally
 
+Start the backend in one terminal from `backend`:
+
 ```powershell
-npm install
-npm run dev
+.\venv\Scripts\Activate.ps1
+uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Set `VITE_API_URL` in a dashboard `.env` file when the API is not at `http://localhost:8000`.
+Start the dashboard in another terminal from `dashboard`:
+
+```powershell
+npm install
+npm run dev -- --host 0.0.0.0
+```
+
+Open `http://localhost:5173` on this computer. For another device on the same Wi-Fi, open `http://<computer-wi-fi-ip>:5173` (find the computer's IPv4 address with `ipconfig`). Allow inbound TCP port 5173 on the computer's private-network firewall if prompted. The Vite development server proxies `/api` requests to the backend, so the API does not need to be exposed to the Wi-Fi network.
+
+The ignored `dashboard/.env` is kept local. Leave `VITE_API_URL` blank to use the Vite proxy; set it to the API's base URL only when hosting the API separately.
 Password recovery uses the backend's SMTP settings; configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and `SMTP_PASSWORD` in `backend/.env` from `backend/.env.example`.
 
 ## Source structure
