@@ -1,6 +1,43 @@
 from app.config.database import db
 
+
+async def _migrate_sourcing_partner_storage():
+    conflicts = await db.jobs.count_documents({"$or": [
+        {"job_giver": {"$exists": True},
+         "sourcing_partner": {"$exists": True}},
+        {"job_giver_id": {"$exists": True},
+         "sourcing_partner_id": {"$exists": True}},
+    ]})
+    if conflicts:
+        raise RuntimeError(
+            "Cannot migrate job giver fields: "
+            f"{conflicts} job documents contain both old and new fields")
+
+    collections = set(await db.list_collection_names())
+    if "job_givers" in collections and "sourcing_partners" in collections:
+        raise RuntimeError(
+            "Cannot migrate job givers: both job_givers and "
+            "sourcing_partners collections exist")
+    if "job_givers" in collections:
+        await db.client.admin.command({
+            "renameCollection": f"{db.name}.job_givers",
+            "to": f"{db.name}.sourcing_partners",
+        })
+
+    await db.jobs.update_many(
+        {"$or": [
+            {"job_giver": {"$exists": True}},
+            {"job_giver_id": {"$exists": True}},
+        ]},
+        {"$rename": {
+            "job_giver": "sourcing_partner",
+            "job_giver_id": "sourcing_partner_id",
+        }},
+    )
+
+
 async def create_indexes():
+    await _migrate_sourcing_partner_storage()
     await db.users.create_index("email", unique=True)
     for field in ("mobile", "emp_id"):
         await db.users.create_index(
@@ -11,3 +48,8 @@ async def create_indexes():
         partialFilterExpression={"role": "admin"})
     await db.users.create_index([("status", 1), ("created_at", -1)])
     await db.request_limits.create_index("expires_at", expireAfterSeconds=0)
+    await db.password_resets.create_index("delete_at", expireAfterSeconds=0)
+    await db.jobs.create_index("job_id", unique=True)
+    await db.jobs.create_index("dedupe_key", unique=True)
+    await db.jobs.create_index([("status", 1), ("created_at", -1)])
+    await db.sourcing_partners.create_index("name_key", unique=True)
