@@ -50,6 +50,20 @@ async def create_indexes():
     await db.request_limits.create_index("expires_at", expireAfterSeconds=0)
     await db.password_resets.create_index("delete_at", expireAfterSeconds=0)
     await db.jobs.create_index("job_id", unique=True)
-    await db.jobs.create_index("dedupe_key", unique=True)
+    # MongoDB 6.0+ supports $in here; remove legacy dedupe_key_1 first.
+    await db.jobs.create_index(
+        "dedupe_key", unique=True, name="active_job_unique",
+        partialFilterExpression={"status": {"$in": ["Open", "On Hold"]}})
     await db.jobs.create_index([("status", 1), ("created_at", -1)])
     await db.sourcing_partners.create_index("name_key", unique=True)
+    await db.candidates.create_index("application_id", unique=True)
+    await db.candidates.create_index("mobile", unique=True)
+    await db.candidates.create_index(
+        "passport_number", unique=True,
+        partialFilterExpression={"passport_number": {"$type": "string"}})
+    await db.candidates.create_index(
+        [("assigned_to.id", 1), ("created_at", -1)])
+    await db.candidates.create_index(
+        [("created_by.id", 1), ("created_at", -1)])
+    await db.referrers.create_index("mobile", unique=True)
+    await db.referrers.create_index("referrer_id", unique=True)

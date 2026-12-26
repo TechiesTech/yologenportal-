@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 from io import BytesIO
 from itertools import islice
 
@@ -29,7 +29,8 @@ class JobService:
                 document[field] = datetime.combine(
                     document[field], time.min, timezone.utc)
 
-        query = {"job_id": job_id} if job_id else {"dedupe_key": job.dedupe_key}
+        query = ({"job_id": job_id} if job_id else
+                 {"dedupe_key": job.dedupe_key, "status": {"$ne": "Closed"}})
         existing = await self.jobs.find_one(query)
         if job_id and not existing:
             raise HTTPException(404, "Job ID not found")
@@ -71,7 +72,7 @@ class JobService:
 
     async def list_jobs(self, filters: dict, page: int, limit: int,
                         user: dict):
-        query = {}
+        query, dates = {}, {}
         for field in ("status", "source"):
             if filters[field]:
                 query[field] = filters[field]
@@ -83,11 +84,43 @@ class JobService:
         if filters["search"]:
             query["name"] = {
                 "$regex": re.escape(filters["search"]), "$options": "i"}
+        for key, operator in (("from_date", "$gte"), ("to_date", "$lte")):
+            if filters[key]:
+                dates[operator] = datetime.combine(
+                    filters[key], time.min, timezone.utc)
+        if dates:
+            query["date_added"] = dates
 
         result = await self.jobs.list(
             query, (page - 1) * limit, limit, user["role"] == "admin")
         total = result["total"][0]["count"] if result["total"] else 0
         return {"items": result["items"], "total": total, "page": page}
+
+    async def overview(self, user: dict):
+        today = datetime.combine(
+            datetime.now(IST).date(), time.min, timezone.utc)
+        open_only = {"$match": {"status": "Open"}}
+        facets = {
+            "by_status": [{"$group": {
+                "_id": "$status", "count": {"$sum": 1}}}],
+            "open_by_country": [open_only, {"$group": {
+                "_id": "$country", "count": {"$sum": 1}}}],
+            "vacancies": [open_only, {"$group": {
+                "_id": None, "total": {"$sum": "$vacancy"},
+                "remaining": {"$sum": "$remaining"}}}],
+            "closing_in_7_days": [
+                open_only,
+                {"$match": {"deadline": {
+                    "$gte": today, "$lte": today + timedelta(days=7)}}},
+                {"$count": "count"}]}
+        if user["role"] == "admin":
+            facets["by_recruiter"] = [{"$group": {
+                "_id": "$sourcing_partner", "count": {"$sum": 1}}}]
+        return (await self.jobs.aggregate([{"$facet": facets}]))[0]
+
+    async def filter_options(self):
+        return {"countries": await self.jobs.distinct("country"),
+                "categories": await self.jobs.distinct("category")}
 
     async def get_job(self, job_id: str, user: dict):
         job = await self.jobs.get(job_id, user["role"] == "admin")
@@ -96,9 +129,13 @@ class JobService:
         return job
 
     async def change_status(self, job_id: str, status: str, user: dict):
-        if not await self.jobs.update(job_id, {
+        try:
+            found = await self.jobs.update(job_id, {
                 "status": status, "updated_by": user["_id"],
-                "updated_at": datetime.now(timezone.utc)}):
+                "updated_at": datetime.now(timezone.utc)})
+        except DuplicateKeyError:
+            raise HTTPException(409, "A newer active job already exists")
+        if not found:
             raise HTTPException(404, "Job not found")
         return {"job_id": job_id, "status": status}
 

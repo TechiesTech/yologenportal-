@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, time, timezone
 
 from fastapi import HTTPException
@@ -12,11 +13,25 @@ class EmployeeService:
         sequence = await self.counters.next("emp_id")
         return f"YG{joining_date:%y}{sequence:03d}"
 
-    async def list_employees(self, status: str, page: int, limit: int):
+    async def list_employees(
+            self, status: str, role: str | None, search: str | None,
+            page: int, limit: int):
+        query = {"status": status}
+        if role:
+            query["role"] = role
+        if search:
+            text = {"$regex": re.escape(search), "$options": "i"}
+            query["$or"] = [
+                {"name": text}, {"emp_id": text},
+                {"mobile": text}, {"email": text}]
         result = await self.users.list_staff(
-            status, (page - 1) * limit, limit)
+            query, (page - 1) * limit, limit)
         total = result["total"][0]["count"] if result["total"] else 0
         return {"items": result["items"], "total": total, "page": page}
+
+    async def overview(self):
+        return [{**row["_id"], "count": row["count"]}
+                for row in await self.users.staff_counts()]
 
     async def approve(self, user_id: str, joining_date: date, admin: dict):
         user = await self.users.find_by_id(user_id)

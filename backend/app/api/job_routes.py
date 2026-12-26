@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -35,13 +36,26 @@ async def list_jobs(
         country: str | None = Query(None, max_length=50),
         category: str | None = Query(None, max_length=50),
         search: str | None = Query(None, max_length=50),
+        from_date: date | None = None,
+        to_date: date | None = None,
         page: int = Query(1, ge=1),
         limit: int = Query(20, ge=1, le=100),
         user=Depends(any_role)):
     filters = {"status": status, "country": country, "category": category,
-               "search": search,
+               "search": search, "from_date": from_date,
+               "to_date": to_date,
                "source": source if user["role"] == "admin" else None}
     return await job_service.list_jobs(filters, page, limit, user)
+
+
+@router.get("/overview")
+async def overview(user=Depends(any_role)):
+    return await job_service.overview(user)
+
+
+@router.get("/filter-options")
+async def filter_options(user=Depends(any_role)):
+    return await job_service.filter_options()
 
 
 @router.post("/upload")

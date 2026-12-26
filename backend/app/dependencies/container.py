@@ -1,9 +1,11 @@
 from app.config.database import db
 from app.repositories.counter_repository import CounterRepository
+from app.repositories.candidate_repository import CandidateRepository
 from app.repositories.request_limit_repository import RequestLimitRepository
 from app.repositories.password_reset_repository import PasswordResetRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
+from app.services.candidate_service import CandidateService
 from app.services.employee_service import EmployeeService
 from app.services.mail_service import MailService
 from app.services.password_reset_service import PasswordResetService
@@ -18,3 +20,6 @@ employee_service = EmployeeService(user_repository, CounterRepository(db))
 password_reset_service = PasswordResetService(
     user_repository, PasswordResetRepository(db), request_limit_repository,
     MailService())
+candidate_service = CandidateService(
+    CandidateRepository(db), user_repository, JobRepository(db),
+    CounterRepository(db))

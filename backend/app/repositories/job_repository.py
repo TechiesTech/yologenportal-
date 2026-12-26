@@ -58,3 +58,10 @@ class JobRepository:
                 "total": [{"$count": "count"}]}},
         ])
         return (await cursor.to_list(length=1))[0]
+
+    async def aggregate(self, pipeline: list):
+        cursor = await self.jobs.aggregate(pipeline)
+        return await cursor.to_list()
+
+    async def distinct(self, field: str):
+        return await self.jobs.distinct(field)
