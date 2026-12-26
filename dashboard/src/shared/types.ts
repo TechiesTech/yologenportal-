@@ -1,7 +1,31 @@
 export type UserRole = "admin" | "employee" | "counsellor";
 export type JobStatus = "Open" | "On Hold" | "Closed";
 export type EmployeeStatus = "pending" | "active" | "rejected" | "disabled";
-export type PortalPage = "overview" | "jobs" | "employees";
+export type EmployeeRole = "employee" | "counsellor";
+export type PortalPage = "overview" | "jobs" | "candidates" | "employees";
+export type CandidateDocumentType =
+  | "passport_front"
+  | "passport_back"
+  | "photo"
+  | "resume"
+  | "education"
+  | "experience_letter"
+  | "driving_licence"
+  | "police_clearance"
+  | "medical_report"
+  | "attestation";
+export type CandidateStage =
+  | "New"
+  | "Assigned"
+  | "Profile Confirmed"
+  | "Documents Pending"
+  | "Documents Verified"
+  | "Interview"
+  | "Selected"
+  | "Visa Processing"
+  | "Joined"
+  | "Rejected"
+  | "Withdrawn";
 
 export interface Notice {
   message: string;
@@ -53,6 +77,173 @@ export interface Employee {
   mobile?: string;
   role: Exclude<UserRole, "admin">;
   status: EmployeeStatus;
+}
+
+export interface CandidateReferrer {
+  type: "Employee" | "Counsellor" | "Candidate" | "External" | "Direct";
+  referrer_id?: string;
+  name?: string;
+  referred_at?: string;
+}
+
+export interface CandidateDocument {
+  status: "Received" | "Verified" | "Rejected";
+  content_type: string;
+  uploaded_by?: string;
+  uploaded_at?: string;
+  reason?: string | null;
+  reviewed_by?: string;
+}
+
+export interface Candidate {
+  application_id: string;
+  job_id: string;
+  job_name: string;
+  name: string;
+  mobile?: string;
+  email?: string;
+  date_of_birth?: string;
+  gender?: "Male" | "Female" | "Other";
+  experience?: string;
+  qualification?: string;
+  referred_by?: CandidateReferrer;
+  notes?: string;
+  stage: CandidateStage | string;
+  created_by?: { id?: string; emp_id?: string; name?: string };
+  assigned_to?: { id?: string; emp_id?: string; name?: string };
+  documents?: Partial<Record<CandidateDocumentType, CandidateDocument>>;
+  history?: Array<{ action: string; by: string; at: string }>;
+  created_at?: string;
+  consent_at?: string;
+  passport_number?: string;
+  passport_expiry?: string;
+  address?: string;
+  current_location?: string;
+  marital_status?: "Single" | "Married" | "Other";
+  emergency_name?: string;
+  emergency_mobile?: string;
+  overseas_experience?: string;
+  languages?: string;
+  expected_salary?: string;
+  available_from?: string;
+  call_notes?: string;
+  interview_date?: string;
+  follow_up_date?: string;
+}
+
+export interface CandidateFilters {
+  stage?: string;
+  job_id?: string;
+  country?: string;
+  counsellor?: string;
+  employee?: string;
+  referrer?: string;
+  search?: string;
+  from_date?: string;
+  to_date?: string;
+  interview_date?: string;
+  follow_up_due?: boolean;
+  passport_expiring?: boolean;
+  unassigned?: boolean;
+  needs_reassign?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface CandidateOverview {
+  total: number;
+  by_stage: Array<{ _id: string; n: number }>;
+  added_today: number;
+  joined_this_month: number;
+  follow_up_due?: number;
+  upcoming_interviews?: number;
+  newly_assigned?: number;
+  pending_documents?: number;
+  by_counsellor?: Array<{ _id: { name?: string; stage: string }; n: number }>;
+  by_employee?: Array<{ _id: { name?: string; stage: string }; n: number }>;
+  unassigned?: number;
+  open_jobs: number;
+  my_referrals?: number;
+  pending_staff?: number;
+}
+
+export interface CandidateSummaryGroup {
+  _id: { name?: string; stage: string };
+  count: number;
+}
+
+export interface CandidateSummary {
+  by_counsellor: CandidateSummaryGroup[];
+  by_added_by: CandidateSummaryGroup[];
+}
+
+export interface CandidateFilterOptions {
+  jobs: Array<{ job_id: string; name: string }>;
+  countries: string[];
+}
+
+export interface CandidateIntakeInput {
+  job_id: string;
+  name: string;
+  mobile: string;
+  email: string;
+  date_of_birth: string;
+  gender: "Male" | "Female" | "Other";
+  experience: string;
+  qualification: string;
+  referred_by: {
+    type: CandidateReferrer["type"];
+    emp_id?: string;
+    name?: string;
+    mobile?: string;
+  };
+  notes?: string;
+}
+
+export interface CandidateDetailsInput {
+  consent?: true;
+  passport_number?: string | null;
+  passport_expiry?: string | null;
+  address?: string | null;
+  current_location?: string | null;
+  marital_status?: "Single" | "Married" | "Other" | null;
+  emergency_name?: string | null;
+  emergency_mobile?: string | null;
+  overseas_experience?: string | null;
+  languages?: string | null;
+  expected_salary?: string | null;
+  available_from?: string | null;
+  call_notes?: string | null;
+}
+
+export interface CandidateStageInput {
+  stage: Exclude<CandidateStage, "New" | "Assigned">;
+  interview_date?: string | null;
+  notes?: string | null;
+}
+
+export interface CandidateDocumentReviewInput {
+  status: "Verified" | "Rejected";
+  reason?: string;
+}
+
+export interface JobOverview {
+  by_status: Array<{ _id: JobStatus; count: number }>;
+  open_by_country: Array<{ _id: string; count: number }>;
+  vacancies: Array<{ _id: null; total: number; remaining: number }>;
+  closing_in_7_days: Array<{ count: number }>;
+  by_recruiter?: Array<{ _id: string | null; count: number }>;
+}
+
+export interface JobFilterOptions {
+  countries: string[];
+  categories: string[];
+}
+
+export interface EmployeeOverviewItem {
+  role: EmployeeRole;
+  status: EmployeeStatus;
+  count: number;
 }
 
 export interface PageResult<T> {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleX, LoaderCircle, UserRoundCheck } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleX, LoaderCircle, Search, UserRoundCheck } from "lucide-react";
 import { api } from "../../shared/api/client";
-import type { Employee, EmployeeStatus } from "../../shared/types";
+import type { Employee, EmployeeOverviewItem, EmployeeRole, EmployeeStatus } from "../../shared/types";
 
 const tabs: Array<{ label: string; value: EmployeeStatus }> = [
   { label: "Pending", value: "pending" },
@@ -29,28 +29,56 @@ interface Props {
 
 export default function EmployeesPanel({ notify }: Props) {
   const [status, setStatus] = useState<EmployeeStatus>("pending");
+  const [role, setRole] = useState<EmployeeRole | "">("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{ items: Employee[]; total: number }>({ items: [], total: 0 });
+  const [overview, setOverview] = useState<EmployeeOverviewItem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [overviewError, setOverviewError] = useState("");
   const [workingId, setWorkingId] = useState("");
   const [approveEmployee, setApproveEmployee] = useState<Employee | null>(null);
   const [joiningDate, setJoiningDate] = useState(toLocalDate(new Date()));
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [searchInput]);
+
+  const loadOverview = useCallback(async () => {
+    setOverviewError("");
+    try {
+      setOverview(await api.employeeOverview());
+    } catch (cause) {
+      setOverviewError(cause instanceof Error ? cause.message : "Unable to load team summary");
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setBusy(true);
     setError("");
     try {
-      const response = await api.employees(status, page);
+      const response = await api.employees({
+        status,
+        role: role || undefined,
+        search: search || undefined,
+        page,
+      });
       setResult({ items: response.items, total: response.total });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load employees");
     } finally {
       setBusy(false);
     }
-  }, [page, status]);
+  }, [page, role, search, status]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void loadOverview(); }, [loadOverview]);
 
   async function perform(id: string, action: () => Promise<unknown>, message: string) {
     setWorkingId(id);
@@ -59,6 +87,7 @@ export default function EmployeesPanel({ notify }: Props) {
       notify(message);
       if (result.items.length === 1 && page > 1) setPage(page - 1);
       else await load();
+      await loadOverview();
     } catch (cause) {
       notify(cause instanceof Error ? cause.message : "Action failed", "error");
     } finally {
@@ -79,6 +108,8 @@ export default function EmployeesPanel({ notify }: Props) {
   }
 
   const totalPages = Math.max(1, Math.ceil(result.total / 20));
+  const countFor = (employeeStatus: EmployeeStatus) =>
+    overview.filter((item) => item.status === employeeStatus).reduce((total, item) => total + item.count, 0);
   const latestJoiningDate = new Date();
   latestJoiningDate.setDate(latestJoiningDate.getDate() + 90);
 
@@ -88,8 +119,16 @@ export default function EmployeesPanel({ notify }: Props) {
         <div><p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">TEAM ACCESS</p><h2 className="font-serif text-2xl text-slate-900">Employees & permissions</h2><p className="mt-1 text-xs text-slate-500">Review requests and manage your recruitment team.</p></div>
         <div className="inline-flex items-center gap-2 self-start rounded-lg border border-purple-100 bg-purple-50 px-3 py-2 text-xs font-medium text-purple-800"><UserRoundCheck size={16} /> Team directory</div>
       </div>
+      {overviewError && <p className="border-t border-amber-100 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">Team summary is unavailable: {overviewError}</p>}
+      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4 sm:grid-cols-4 sm:px-6">
+        {tabs.map((tab) => <article key={tab.value} className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-3"><span className="text-[10px] font-medium text-slate-500">{tab.label} accounts</span><strong className="mt-1 block text-xl font-semibold text-slate-900">{countFor(tab.value)}</strong></article>)}
+      </div>
       <div className="flex gap-5 overflow-x-auto border-b border-slate-100 px-5 sm:px-6" role="tablist" aria-label="Employee status">
-        {tabs.map((tab) => <button key={tab.value} className={`relative flex min-h-11 shrink-0 items-center gap-2 text-xs ${status === tab.value ? "font-semibold text-purple-800 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-purple-700" : "text-slate-500 hover:text-slate-800"}`} role="tab" aria-selected={status === tab.value} onClick={() => { setStatus(tab.value); setPage(1); }}>{tab.label}{status === tab.value && <span className="rounded-full bg-purple-50 px-1.5 py-0.5 text-[9px] text-purple-800">{result.total}</span>}</button>)}
+        {tabs.map((tab) => <button key={tab.value} className={`relative flex min-h-11 shrink-0 items-center gap-2 text-xs ${status === tab.value ? "font-semibold text-purple-800 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-purple-700" : "text-slate-500 hover:text-slate-800"}`} role="tab" aria-selected={status === tab.value} onClick={() => { setStatus(tab.value); setPage(1); }}>{tab.label}<span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-600">{countFor(tab.value)}</span></button>)}
+      </div>
+      <div className="flex flex-col gap-2 border-b border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:px-6">
+        <label className="flex h-9 min-w-[180px] flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-slate-400 focus-within:border-purple-400"><Search size={15} /><input aria-label="Search team members" className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" placeholder="Search by name, ID, email or mobile…" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} /></label>
+        <select className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-600 outline-none focus:border-purple-400" aria-label="Filter by team role" value={role} onChange={(event) => { setRole(event.target.value as EmployeeRole | ""); setPage(1); }}><option value="">All roles</option><option value="employee">Employee</option><option value="counsellor">Counsellor</option></select>
       </div>
       {error && <div className="m-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}<button className="font-semibold underline" onClick={() => void load()}>Try again</button></div>}
       <div className="overflow-x-auto">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BriefcaseBusiness, Check, CircleHelp, FileText, LoaderCircle } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, Check, CircleHelp, FileText, LoaderCircle, UserRound } from "lucide-react";
 import { api } from "../../shared/api/client";
-import type { Job, PortalPage, Profile } from "../../shared/types";
+import type { CandidateOverview, Job, JobOverview, PortalPage, Profile } from "../../shared/types";
 
 interface Props {
   profile: Profile;
@@ -11,6 +11,7 @@ interface Props {
 export default function Overview({ profile, goTo }: Props) {
   const [counts, setCounts] = useState({ open: 0, hold: 0, closed: 0 });
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [candidateMetrics, setCandidateMetrics] = useState<CandidateOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -18,13 +19,17 @@ export default function Overview({ profile, goTo }: Props) {
     let active = true;
     Promise.all([
       api.jobs({ limit: 5 }),
-      api.jobs({ status: "Open", limit: 1 }),
-      api.jobs({ status: "On Hold", limit: 1 }),
-      api.jobs({ status: "Closed", limit: 1 }),
-    ]).then(([recent, open, hold, closed]) => {
+      api.jobOverview(),
+      api.candidateOverview(),
+    ]).then(([recent, jobOverview, candidateOverview]) => {
       if (!active) return;
       setJobs(recent.items);
-      setCounts({ open: open.total, hold: hold.total, closed: closed.total });
+      setCounts({
+        open: countJobs(jobOverview, "Open"),
+        hold: countJobs(jobOverview, "On Hold"),
+        closed: countJobs(jobOverview, "Closed"),
+      });
+      setCandidateMetrics(candidateOverview);
     }).catch((cause: unknown) => {
       if (active) setError(cause instanceof Error ? cause.message : "Could not load dashboard data");
     }).finally(() => {
@@ -48,10 +53,11 @@ export default function Overview({ profile, goTo }: Props) {
       {error && <div className="mb-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}<button className="font-semibold underline" onClick={() => window.location.reload()}>Refresh</button></div>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="grid gap-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <article className={`${cardClass} bg-gradient-to-br from-purple-50 to-white`}><div className="flex items-center justify-between text-xs text-slate-600"><span>Open positions</span><span className="grid h-8 w-8 place-items-center rounded-lg bg-purple-100 text-purple-700"><BriefcaseBusiness size={16} /></span></div><strong className="mt-3 block font-serif text-3xl text-slate-900">{loading ? "—" : counts.open.toLocaleString()}</strong><span className="mt-1 block text-[10px] text-emerald-700">● Actively hiring</span></article>
             <article className={cardClass}><div className="flex items-center justify-between text-xs text-slate-600"><span>On hold</span><span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-700"><FileText size={16} /></span></div><strong className="mt-3 block font-serif text-3xl text-slate-900">{loading ? "—" : counts.hold.toLocaleString()}</strong><span className="mt-1 block text-[10px] text-slate-500">Paused opportunities</span></article>
             <article className={cardClass}><div className="flex items-center justify-between text-xs text-slate-600"><span>Closed roles</span><span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-600"><Check size={16} /></span></div><strong className="mt-3 block font-serif text-3xl text-slate-900">{loading ? "—" : counts.closed.toLocaleString()}</strong><span className="mt-1 block text-[10px] text-slate-500">No longer accepting</span></article>
+            <button className={`${cardClass} text-left transition hover:border-purple-200 hover:shadow-md`} onClick={() => goTo("candidates")}><div className="flex items-center justify-between text-xs text-slate-600"><span>Candidates</span><span className="grid h-8 w-8 place-items-center rounded-lg bg-purple-100 text-purple-700"><UserRound size={16} /></span></div><strong className="mt-3 block font-serif text-3xl text-slate-900">{loading ? "—" : (candidateMetrics?.total ?? 0).toLocaleString()}</strong><span className="mt-1 block text-[10px] text-slate-500">{candidateMetrics?.added_today ?? 0} added today · view pipeline →</span></button>
           </div>
 
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -69,4 +75,8 @@ export default function Overview({ profile, goTo }: Props) {
       </div>
     </div>
   );
+}
+
+function countJobs(overview: JobOverview, status: "Open" | "On Hold" | "Closed"): number {
+  return overview.by_status.find((item) => item._id === status)?.count ?? 0;
 }

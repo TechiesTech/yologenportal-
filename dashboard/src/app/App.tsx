@@ -4,6 +4,7 @@ import { api, tokenStore } from "../shared/api/client";
 import type { Notice, PortalPage, Profile } from "../shared/types";
 import AuthScreen from "../features/auth/AuthScreen";
 import PasswordDialog from "../features/auth/PasswordDialog";
+import CandidatesPanel from "../features/candidates/CandidatesPanel";
 import Overview from "../features/dashboard/Overview";
 import EmployeesPanel from "../features/employees/EmployeesPanel";
 import JobsPanel from "../features/jobs/JobsPanel";
@@ -52,7 +53,7 @@ export default function App() {
   if (!profile) return <AuthScreen onLogin={setProfile} />;
 
   const isAdmin = profile.role === "admin";
-  const pageTitle = page === "overview" ? "Overview" : page === "jobs" ? "Opportunities" : "Employees";
+  const pageTitle = page === "overview" ? "Overview" : page === "jobs" ? "Opportunities" : page === "candidates" ? "Candidates" : "Employees";
   const navigate = (next: PortalPage) => {
     setPage(next);
     setMobileOpen(false);
@@ -66,6 +67,7 @@ export default function App() {
         <div className="mx-auto w-full max-w-[1500px] p-4 sm:p-7 lg:p-9">
           {page === "overview" && <Overview profile={profile} goTo={navigate} />}
           {page === "jobs" && <JobsPanel isAdmin={isAdmin} notify={notify} />}
+          {page === "candidates" && <CandidatesPanel profile={profile} notify={notify} />}
           {page === "employees" && isAdmin && <EmployeesPanel notify={notify} />}
         </div>
       </main>

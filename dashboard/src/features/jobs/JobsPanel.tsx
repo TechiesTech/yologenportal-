@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { api } from "../../shared/api/client";
 import JobEditor from "./JobEditor";
-import type { ImportReport, Job, JobInput, JobStatus } from "../../shared/types";
+import type { ImportReport, Job, JobFilterOptions, JobInput, JobOverview, JobStatus } from "../../shared/types";
 
 const statuses: JobStatus[] = ["Open", "On Hold", "Closed"];
 const badgeStyle: Record<JobStatus, string> = {
@@ -27,6 +27,8 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
   const [source, setSource] = useState("");
   const [country, setCountry] = useState("");
   const [category, setCategory] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -36,6 +38,10 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
   const [detailLoading, setDetailLoading] = useState("");
   const [partners, setPartners] = useState<string[]>([]);
   const [partnerError, setPartnerError] = useState("");
+  const [filterOptions, setFilterOptions] = useState<JobFilterOptions>({ countries: [], categories: [] });
+  const [filterError, setFilterError] = useState("");
+  const [overview, setOverview] = useState<JobOverview | null>(null);
+  const [overviewError, setOverviewError] = useState("");
   const [importing, setImporting] = useState(false);
   const [report, setReport] = useState<ImportReport | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -61,6 +67,8 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
         country: country.trim() || undefined,
         category: category.trim() || undefined,
         search: search || undefined,
+        from_date: fromDate || undefined,
+        to_date: toDate || undefined,
       });
       setItems(response.items);
       setTotal(response.total);
@@ -69,9 +77,25 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [category, country, isAdmin, page, search, source, status]);
+  }, [category, country, fromDate, isAdmin, page, search, source, status, toDate]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const loadOverview = useCallback(async () => {
+    setOverviewError("");
+    try {
+      setOverview(await api.jobOverview());
+    } catch (cause) {
+      setOverviewError(cause instanceof Error ? cause.message : "Could not load job summary");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOverview();
+    api.jobFilterOptions().then(setFilterOptions).catch((cause: unknown) => {
+      setFilterError(cause instanceof Error ? cause.message : "Could not load job filters");
+    });
+  }, [loadOverview]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -84,6 +108,7 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
     const result = await api.saveJob(data, editor && editor !== "new" ? editor.job_id : undefined);
     notify(`Job ${result.job_id} ${result.action === "added" ? "created" : "updated"}`);
     await load();
+    await loadOverview();
   }
 
   async function updateStatus(job: Job, next: JobStatus) {
@@ -92,6 +117,7 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
       await api.changeJobStatus(job.job_id, next);
       notify(`${job.job_id} moved to ${next.toLowerCase()}`);
       await load();
+      await loadOverview();
     } catch (cause) {
       notify(cause instanceof Error ? cause.message : "Could not update job status", "error");
     }
@@ -121,6 +147,7 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
       setReport(result);
       notify(`Import complete: ${result.added} added, ${result.updated} updated${result.errors.length ? `, ${result.errors.length} need attention` : ""}`, result.errors.length ? "error" : "success");
       await load();
+      await loadOverview();
     } catch (cause) {
       notify(cause instanceof Error ? cause.message : "Import failed", "error");
     } finally {
@@ -139,7 +166,9 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
   }
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const filtersActive = !!(status || source || country || category || search);
+  const filtersActive = !!(status || source || country || category || search || fromDate || toDate);
+  const countFor = (jobStatus: JobStatus) =>
+    overview?.by_status.find((item) => item._id === jobStatus)?.count ?? 0;
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -154,6 +183,15 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
         </div>}
       </div>
 
+      {overviewError && <p className="border-t border-amber-100 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">Job summary is unavailable: {overviewError}</p>}
+      {filterError && <p className="border-t border-amber-100 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">Filter suggestions are unavailable: {filterError}</p>}
+      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4 sm:grid-cols-4 sm:px-6">
+        <article className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-3"><span className="text-[10px] font-medium text-slate-500">Open listings</span><strong className="mt-1 block text-xl font-semibold text-emerald-700">{overview ? countFor("Open") : "—"}</strong></article>
+        <article className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-3"><span className="text-[10px] font-medium text-slate-500">On hold</span><strong className="mt-1 block text-xl font-semibold text-amber-700">{overview ? countFor("On Hold") : "—"}</strong></article>
+        <article className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-3"><span className="text-[10px] font-medium text-slate-500">Closing this week</span><strong className="mt-1 block text-xl font-semibold text-purple-700">{overview?.closing_in_7_days[0]?.count ?? (overview ? 0 : "—")}</strong></article>
+        <article className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-3"><span className="text-[10px] font-medium text-slate-500">Open vacancies</span><strong className="mt-1 block text-xl font-semibold text-slate-900">{overview?.vacancies[0]?.remaining ?? (overview ? 0 : "—")}</strong></article>
+      </div>
+
       {partnerError && isAdmin && <p className="border-t border-amber-100 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">Sourcing partner suggestions are unavailable: {partnerError}</p>}
       {report && <div className={`flex items-start justify-between gap-4 border-t px-5 py-3 ${report.errors.length ? "border-amber-100 bg-amber-50" : "border-emerald-100 bg-emerald-50"}`}>
         <div><strong className="text-xs text-slate-800">Spreadsheet import</strong><p className="mt-1 text-xs text-slate-600">{report.added} added · {report.updated} updated · {report.errors.length} errors</p>{report.errors.length > 0 && <ul className="mt-2 list-inside list-disc text-xs leading-5 text-rose-800">{report.errors.slice(0, 8).map((item) => <li key={`${item.row}-${item.error}`}>Row {item.row}: {item.error}</li>)}</ul>}</div>
@@ -166,9 +204,11 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
         </label>
         <label className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-slate-500"><SlidersHorizontal size={14} /><select aria-label="Filter by status" className="max-w-28 bg-transparent text-xs outline-none" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}><option value="">All statuses</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label>
         {isAdmin && <select className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none" aria-label="Filter by source" value={source} onChange={(event) => { setSource(event.target.value); setPage(1); }}><option value="">All sources</option><option value="manual">Manual entry</option><option value="sheet">Spreadsheet</option></select>}
-        <input className="h-9 w-28 rounded-lg border border-slate-200 bg-white px-2.5 text-xs outline-none placeholder:text-slate-400 focus:border-purple-400" aria-label="Filter by country" placeholder="Country" value={country} onChange={(event) => { setCountry(event.target.value); setPage(1); }} />
-        <input className="h-9 w-28 rounded-lg border border-slate-200 bg-white px-2.5 text-xs outline-none placeholder:text-slate-400 focus:border-purple-400" aria-label="Filter by category" placeholder="Category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }} />
-        {filtersActive && <button className="px-1.5 text-xs font-semibold text-purple-700 hover:text-purple-900" onClick={() => { setStatus(""); setSource(""); setCountry(""); setCategory(""); setSearchInput(""); setSearch(""); setPage(1); }}>Clear</button>}
+        <select className="h-9 max-w-40 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none focus:border-purple-400" aria-label="Filter by country" value={country} onChange={(event) => { setCountry(event.target.value); setPage(1); }}><option value="">All countries</option>{filterOptions.countries.map((item) => <option key={item}>{item}</option>)}</select>
+        <select className="h-9 max-w-40 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none focus:border-purple-400" aria-label="Filter by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}><option value="">All categories</option>{filterOptions.categories.map((item) => <option key={item}>{item}</option>)}</select>
+        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[10px] text-slate-500">Added from<input aria-label="Filter jobs added from" type="date" className="w-28 bg-transparent text-xs text-slate-700 outline-none" max={toDate || undefined} value={fromDate} onChange={(event) => { setFromDate(event.target.value); setPage(1); }} /></label>
+        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[10px] text-slate-500">to<input aria-label="Filter jobs added to" type="date" className="w-28 bg-transparent text-xs text-slate-700 outline-none" min={fromDate || undefined} value={toDate} onChange={(event) => { setToDate(event.target.value); setPage(1); }} /></label>
+        {filtersActive && <button className="px-1.5 text-xs font-semibold text-purple-700 hover:text-purple-900" onClick={() => { setStatus(""); setSource(""); setCountry(""); setCategory(""); setFromDate(""); setToDate(""); setSearchInput(""); setSearch(""); setPage(1); }}>Clear</button>}
       </div>
 
       {error && <div className="m-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}<button className="font-semibold underline" onClick={() => void load()}>Try again</button></div>}

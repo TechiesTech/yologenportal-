@@ -1,8 +1,23 @@
 import type {
+  Candidate,
+  CandidateDetailsInput,
+  CandidateDocumentReviewInput,
+  CandidateDocumentType,
+  CandidateFilterOptions,
+  CandidateFilters,
+  CandidateIntakeInput,
+  CandidateOverview,
+  CandidateSummary,
+  CandidateStageInput,
+  EmployeeOverviewItem,
+  EmployeeRole,
+  EmployeeStatus,
   Employee,
   ImportReport,
   Job,
+  JobFilterOptions,
   JobInput,
+  JobOverview,
   JobStatus,
   PageResult,
   Profile,
@@ -46,10 +61,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-function queryString(values: Record<string, string | number | undefined>): string {
+function queryString(values: object): string {
   const params = new URLSearchParams();
   Object.entries(values).forEach(([key, value]) => {
-    if (value !== undefined && value !== "") params.set(key, String(value));
+    if (
+      (typeof value === "string" && value !== "") ||
+      typeof value === "number" ||
+      typeof value === "boolean"
+    ) params.set(key, String(value));
   });
   const query = params.toString();
   return query ? `?${query}` : "";
@@ -64,8 +83,19 @@ async function downloadFile(path: string, fallbackName: string): Promise<void> {
     throw new Error(`Download failed (${response.status})`);
   }
   const disposition = response.headers.get("Content-Disposition");
-  const name = disposition?.match(/filename="?([^";]+)"?/i)?.[1] ?? fallbackName;
-  const url = URL.createObjectURL(await response.blob());
+  const blob = await response.blob();
+  const extension = blob.type === "application/pdf"
+    ? ".pdf"
+    : blob.type === "image/jpeg"
+      ? ".jpg"
+      : blob.type === "image/png"
+        ? ".png"
+        : "";
+  const fallback = extension && !/\.[a-z0-9]{2,5}$/i.test(fallbackName)
+    ? `${fallbackName}${extension}`
+    : fallbackName;
+  const name = disposition?.match(/filename="?([^";]+)"?/i)?.[1] ?? fallback;
+  const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = name;
@@ -114,10 +144,14 @@ export const api = {
     country?: string;
     category?: string;
     search?: string;
+    from_date?: string;
+    to_date?: string;
     page?: number;
     limit?: number;
   }) =>
     request<PageResult<Job>>(`/api/jobs${queryString(filters)}`),
+  jobOverview: () => request<JobOverview>("/api/jobs/overview"),
+  jobFilterOptions: () => request<JobFilterOptions>("/api/jobs/filter-options"),
   job: (jobId: string) => request<Job>(`/api/jobs/${encodeURIComponent(jobId)}`),
   saveJob: (data: JobInput, jobId?: string) =>
     request<{ job_id: string; action: string }>(
@@ -142,10 +176,18 @@ export const api = {
     downloadFile("/api/jobs/template", "job_template.xlsx"),
   sourcingPartners: () =>
     request<Array<{ id: string; name: string }>>("/api/sourcing-partners"),
-  employees: (status: string, page = 1, limit = 20) =>
+  employees: (filters: {
+    status?: EmployeeStatus;
+    role?: EmployeeRole;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) =>
     request<PageResult<Employee>>(
-      `/api/employees${queryString({ status, page, limit })}`,
+      `/api/employees${queryString(filters)}`,
     ),
+  employeeOverview: () =>
+    request<EmployeeOverviewItem[]>("/api/employees/overview"),
   approveEmployee: (id: string, joining_date: string) =>
     request<{ message: string; emp_id: string }>(
       `/api/employees/${encodeURIComponent(id)}/approve`,
@@ -164,5 +206,76 @@ export const api = {
     request<{ message: string }>(
       `/api/employees/${encodeURIComponent(id)}/role`,
       { method: "PATCH", body: JSON.stringify({ role }) },
+    ),
+  candidates: (filters: CandidateFilters) =>
+    request<PageResult<Candidate>>(`/api/candidates${queryString(filters)}`),
+  candidateOverview: () => request<CandidateOverview>("/api/candidates/overview"),
+  candidateSummary: () =>
+    request<CandidateSummary>("/api/candidates/summary"),
+  candidateFilterOptions: () =>
+    request<CandidateFilterOptions>("/api/candidates/filter-options"),
+  candidate: (applicationId: string) =>
+    request<Candidate>(`/api/candidates/${encodeURIComponent(applicationId)}`),
+  createCandidate: (data: CandidateIntakeInput) =>
+    request<{ application_id: string }>("/api/candidates", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  exportCandidates: (filters: CandidateFilters) =>
+    downloadFile(
+      `/api/candidates/export${queryString(filters)}`,
+      "candidates.xlsx",
+    ),
+  assignCandidate: (applicationId: string, emp_id: string) =>
+    request<{ message: string }>(
+      `/api/candidates/${encodeURIComponent(applicationId)}/assign`,
+      { method: "PATCH", body: JSON.stringify({ emp_id }) },
+    ),
+  updateCandidateDetails: (
+    applicationId: string,
+    data: CandidateDetailsInput,
+  ) =>
+    request<{ message: string }>(
+      `/api/candidates/${encodeURIComponent(applicationId)}/details`,
+      { method: "PATCH", body: JSON.stringify(data) },
+    ),
+  updateCandidateStage: (applicationId: string, data: CandidateStageInput) =>
+    request<{ message: string }>(
+      `/api/candidates/${encodeURIComponent(applicationId)}/stage`,
+      { method: "PATCH", body: JSON.stringify(data) },
+    ),
+  uploadCandidateDocument: (
+    applicationId: string,
+    docType: CandidateDocumentType,
+    file: File,
+  ) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ message: string }>(
+      `/api/candidates/${encodeURIComponent(applicationId)}/documents/${docType}`,
+      { method: "POST", body: form },
+    );
+  },
+  downloadCandidateDocument: (
+    applicationId: string,
+    docType: CandidateDocumentType,
+  ) =>
+    downloadFile(
+      `/api/candidates/${encodeURIComponent(applicationId)}/documents/${docType}`,
+      `${applicationId}_${docType}`,
+    ),
+  reviewCandidateDocument: (
+    applicationId: string,
+    docType: CandidateDocumentType,
+    data: CandidateDocumentReviewInput,
+  ) =>
+    request<{ message: string }>(
+      `/api/candidates/${encodeURIComponent(applicationId)}/documents/${docType}/review`,
+      { method: "PATCH", body: JSON.stringify(data) },
+    ),
+  setCandidateFollowUp: (applicationId: string, follow_up_date: string) =>
+    request<{ message: string }>(
+      `/api/candidates/${encodeURIComponent(applicationId)}/follow-up${queryString({ follow_up_date })}`,
+      { method: "PATCH" },
     ),
 };
