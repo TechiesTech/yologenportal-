@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BeforeValidator, StringConstraints
 
 from app.validations.job_validation import parse_date
+from app.validations.text_validation import normalize_text
 
 
 def check_adult(value: date) -> date:
@@ -21,10 +22,10 @@ PassportNumber = Annotated[str, StringConstraints(
     strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9]{6,9}$")]
 EmpId = Annotated[str, StringConstraints(
     strip_whitespace=True, to_upper=True, pattern=r"^YG\d{5,}$")]
-Stage = Literal[
+Stage = Annotated[Literal[
     "Profile Confirmed", "Documents Pending", "Documents Verified",
     "Interview", "Selected", "Visa Processing", "Joined", "Rejected",
-    "Withdrawn"]
+    "Withdrawn"], BeforeValidator(normalize_text)]
 DocType = Literal[
     "passport_front", "passport_back", "photo", "resume", "education",
     "experience_letter", "driving_licence", "police_clearance",

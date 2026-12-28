@@ -7,7 +7,6 @@ const fields = [
   ["category", "Category", true],
   ["country", "Country", true],
   ["location", "Location", true],
-  ["client", "Client", true],
   ["salary", "Salary", true],
   ["currency", "Currency", true],
   ["sourcing_partner", "Sourcing partner", true],
@@ -23,13 +22,32 @@ const fields = [
 
 type Values = Record<string, string>;
 
+const currencyCountries = new Intl.DisplayNames(["en"], { type: "region" });
+const currencyCodes = Intl.supportedValuesOf("currency");
+const currencyCountryOverrides: Record<string, string> = {
+  ANG: "Netherlands Antilles",
+  EUR: "Euro Area",
+  XAF: "Central African States",
+  XCD: "Eastern Caribbean",
+  XCG: "Curaçao and Sint Maarten",
+  XDR: "International",
+  XOF: "West African States",
+  XPF: "French Pacific Territories",
+  XSU: "International",
+};
+
+function currencyLabel(code: string): string {
+  const regionCode = code.slice(0, 2);
+  const country = currencyCountryOverrides[code] ?? currencyCountries.of(regionCode);
+  return `${code} - ${country && country !== regionCode ? country : "International"}`;
+}
+
 function initialValues(job?: Job): Values {
   return {
     name: job?.name ?? "",
     category: job?.category ?? "",
     country: job?.country ?? "",
     location: job?.location ?? "",
-    client: job?.client ?? "",
     salary: job?.salary ?? "",
     currency: job?.currency ?? "USD",
     sourcing_partner: job?.sourcing_partner ?? "",
@@ -86,7 +104,6 @@ export default function JobEditor({ job, partners, onClose, onSave }: Props) {
       status: values.status as JobStatus,
       country: values.country.trim(),
       location: values.location.trim(),
-      client: values.client.trim(),
       salary: values.salary.trim(),
       currency: values.currency.trim(),
       vacancy: Number(values.vacancy),
@@ -127,7 +144,13 @@ export default function JobEditor({ job, partners, onClose, onSave }: Props) {
             {fields.map(([key, label, required]) => (
               <label className={`block text-xs font-semibold text-slate-600 ${key === "name" ? "sm:col-span-2" : ""}`} key={key}>
                 {label}{required && <span className="text-rose-600"> *</span>}
-                <input className={inputClass} required={required} maxLength={key === "benefits" || key === "preference" ? 500 : 150} list={key === "sourcing_partner" ? "sourcing-partners" : undefined} value={values[key]} onChange={(event) => update(key, event.target.value)} />
+                {key === "currency" ?
+                  <select className={inputClass} required value={values[key]} onChange={(event) => update(key, event.target.value)}>
+                    <option value="">Select a currency</option>
+                    {values[key] && !currencyCodes.includes(values[key]) && <option value={values[key]}>{currencyLabel(values[key])}</option>}
+                    {currencyCodes.map((code) => <option key={code} value={code}>{currencyLabel(code)}</option>)}
+                  </select> :
+                  <input className={inputClass} required={required} maxLength={key === "benefits" || key === "preference" ? 500 : 150} list={key === "sourcing_partner" ? "sourcing-partners" : undefined} value={values[key]} onChange={(event) => update(key, event.target.value)} />}
                 {key === "sourcing_partner" && <datalist id="sourcing-partners">{partners.map((partner) => <option key={partner} value={partner} />)}</datalist>}
               </label>
             ))}

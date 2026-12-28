@@ -6,6 +6,7 @@ from itertools import islice
 from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
 from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError
 
@@ -19,6 +20,23 @@ class JobService:
     def __init__(self, jobs, counters):
         self.jobs = jobs
         self.counters = counters
+
+    @staticmethod
+    def style_job_sheet(sheet):
+        header_fill = PatternFill(
+            fill_type="solid", fgColor="FF8200F5")
+        header_font = Font(bold=True, color="FFFFFFFF", size=12)
+        header_alignment = Alignment(
+            horizontal="center", vertical="center", wrap_text=True)
+        for cell in sheet[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = header_alignment
+            sheet.column_dimensions[cell.column_letter].width = min(
+                max(len(str(cell.value)) + 3, 14), 26)
+        sheet.row_dimensions[1].height = 28
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
 
     async def save(self, data: JobInput, user: dict,
                    job_id: str | None = None, source: str = "manual"):
@@ -190,13 +208,16 @@ class JobService:
             for cell in sheet[sheet.max_row]:
                 if cell.data_type == "f":
                     cell.data_type = "s"  # never run text as a formula
+        self.style_job_sheet(sheet)
         output = BytesIO()
         book.save(output)
         return output.getvalue()
 
     async def template(self) -> bytes:
         book = Workbook()
-        book.active.append(list(JOB_COLUMNS))
+        sheet = book.active
+        sheet.append(list(JOB_COLUMNS))
+        self.style_job_sheet(sheet)
         output = BytesIO()
         book.save(output)
         return output.getvalue()

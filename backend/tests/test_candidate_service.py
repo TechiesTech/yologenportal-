@@ -22,6 +22,7 @@ from fastapi import HTTPException
 from openpyxl import load_workbook
 from pydantic import ValidationError
 
+from app.schemas.auth_schema import RegisterRequest
 from app.schemas.candidate_schema import (
     CandidateDetails, CandidateIntake, DocumentReview, ReferredBy,
     StageChange)
@@ -214,6 +215,45 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaises(ValidationError):
             CandidateIntake(**values)
+
+    async def test_candidate_and_staff_text_are_normalized(self):
+        values = self.intake.model_dump()
+        values.update({
+            "name": "candidate_one",
+            "experience": "THREE_YEARS",
+            "qualification": "bachelor's_degree",
+            "gender": "female",
+            "referred_by": {
+                "type": "external",
+                "name": "jANE_dOE",
+                "mobile": "9876543211",
+            },
+        })
+        candidate = CandidateIntake(**values)
+        details = CandidateDetails(
+            current_location="new_york", marital_status="married")
+        stage = StageChange(stage="documents_pending")
+        review = DocumentReview(
+            status="rejected", reason="image_not_clear")
+        staff = RegisterRequest(
+            name="jANE_dOE",
+            email="JANE.DOE@EXAMPLE.COM",
+            mobile="9876543211",
+            password="Unique-Safe-Password-2026",
+            role="employee")
+
+        self.assertEqual(candidate.name, "Candidate One")
+        self.assertEqual(candidate.experience, "Three Years")
+        self.assertEqual(candidate.qualification, "Bachelor's Degree")
+        self.assertEqual(candidate.gender, "Female")
+        self.assertEqual(candidate.referred_by.name, "Jane Doe")
+        self.assertEqual(details.current_location, "New York")
+        self.assertEqual(details.marital_status, "Married")
+        self.assertEqual(stage.stage, "Documents Pending")
+        self.assertEqual(review.status, "Rejected")
+        self.assertEqual(review.reason, "Image Not Clear")
+        self.assertEqual(staff.name, "Jane Doe")
+        self.assertEqual(str(staff.email), "jane.doe@example.com")
 
     async def test_interview_requires_a_date(self):
         with self.assertRaises(ValidationError):

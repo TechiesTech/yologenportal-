@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.validations.job_validation import (
-    Gender, JobStatus, OptionalText, RequiredText, SheetDate)
+    Currency, Gender, JobStatus, OptionalText, RequiredText, SheetDate)
 
 
 class JobInput(BaseModel):
@@ -15,7 +15,7 @@ class JobInput(BaseModel):
     location: RequiredText
     client: RequiredText
     salary: RequiredText
-    currency: RequiredText
+    currency: Currency
     vacancy: int = Field(ge=1, le=10000)
     sourcing_partner: RequiredText
     experience: RequiredText
@@ -32,6 +32,13 @@ class JobInput(BaseModel):
     remaining: int | None = Field(None, ge=0)
     age_limit: OptionalText = None
     gender: Gender | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def use_sourcing_partner_as_client(cls, value: object) -> object:
+        if isinstance(value, dict) and "sourcing_partner" in value:
+            value = {**value, "client": value["sourcing_partner"]}
+        return value
 
     @model_validator(mode="after")
     def check_remaining(self):

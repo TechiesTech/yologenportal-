@@ -1,6 +1,7 @@
 import os
 import unittest
 from datetime import date, datetime, time, timezone
+from io import BytesIO
 
 for key, value in {
     "MONGO_URL": "mongodb://localhost:27017",
@@ -15,9 +16,11 @@ for key, value in {
     os.environ.setdefault(key, value)
 
 from fastapi import HTTPException
+from openpyxl import Workbook, load_workbook
 from pymongo.errors import DuplicateKeyError
 
 from app.schemas.job_schema import JobInput
+from app.config.job_columns import JOB_COLUMNS
 from app.services.job_service import JobService
 
 
@@ -59,6 +62,9 @@ class FakeJobs:
     async def distinct(self, field):
         self.distinct_fields.append(field)
         return self.distinct_values[field]
+
+    async def find_all(self):
+        return self.documents
 
     async def insert(self, document):
         if any(
@@ -199,6 +205,99 @@ class JobServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result, {
             "countries": ["India"], "categories": ["Engineering"]})
+
+    async def test_job_template_uses_branded_header_style(self):
+        service = JobService(FakeJobs([]), FakeCounters())
+
+        content = await service.template()
+        sheet = load_workbook(BytesIO(content)).active
+
+        self.assertEqual(sheet["A1"].value, "Job ID")
+        headers = [cell.value for cell in sheet[1]]
+        self.assertNotIn("Client", headers)
+        self.assertIn("Sourcing Partner", headers)
+        self.assertTrue(sheet["A1"].font.bold)
+        self.assertEqual(sheet["A1"].font.sz, 12)
+        self.assertEqual(sheet["A1"].fill.fgColor.rgb, "FF8200F5")
+        self.assertEqual(sheet["A1"].font.color.rgb, "FFFFFFFF")
+        self.assertEqual(sheet.freeze_panes, "A2")
+        self.assertEqual(sheet.auto_filter.ref, sheet.dimensions)
+
+    async def test_job_download_uses_branded_header_style(self):
+        service = JobService(FakeJobs([]), FakeCounters())
+
+        content = await service.download()
+        sheet = load_workbook(BytesIO(content)).active
+
+        self.assertTrue(sheet["A1"].font.bold)
+        self.assertEqual(sheet["A1"].fill.fgColor.rgb, "FF8200F5")
+        self.assertEqual(sheet.freeze_panes, "A2")
+
+    async def test_job_input_uses_sourcing_partner_as_client(self):
+        data = JobInput(**{
+            **self.data.model_dump(),
+            "client": "Different legacy client",
+        })
+
+        self.assertEqual(data.client, data.sourcing_partner)
+
+    async def test_job_text_is_normalized_from_camel_and_snake_case(self):
+        data = JobInput(**{
+            **self.data.model_dump(),
+            "category": "human_resources",
+            "name": "seniorNurse",
+            "status": "on_hold",
+            "country": "UNITED ARAB EMIRATES",
+            "salary": "monthly_salary",
+            "currency": "usd",
+            "sourcing_partner": "directAgency",
+            "experience": "3_years_experience",
+            "qualification": "bachelor's_degree",
+        })
+
+        self.assertEqual(data.category, "Human Resources")
+        self.assertEqual(data.name, "Senior Nurse")
+        self.assertEqual(data.status, "On Hold")
+        self.assertEqual(data.country, "United Arab Emirates")
+        self.assertEqual(data.salary, "Monthly Salary")
+        self.assertEqual(data.currency, "USD")
+        self.assertEqual(data.sourcing_partner, "Direct Agency")
+        self.assertEqual(data.experience, "3 Years Experience")
+        self.assertEqual(data.qualification, "Bachelor's Degree")
+
+    async def test_job_sheet_import_normalizes_text_values(self):
+        jobs = FakeJobs([])
+        service = JobService(jobs, FakeCounters())
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(list(JOB_COLUMNS))
+        values = {
+            "Job Category": "health_care",
+            "Job Name": "seniorNurse",
+            "Status": "open",
+            "Country": "UNITED ARAB EMIRATES",
+            "Location": "ABU DHABI",
+            "Salary": "monthly_salary",
+            "Currency": "aed",
+            "Vacancy": 3,
+            "Sourcing Partner": "agencyOne",
+            "Experience": "three_years",
+            "Qualification": "bachelor's_degree",
+        }
+        sheet.append([values.get(header) for header in JOB_COLUMNS])
+        output = BytesIO()
+        workbook.save(output)
+
+        report = await service.upload(output.getvalue(), self.user)
+
+        self.assertEqual(report["added"], 1)
+        job = jobs.documents[0]
+        self.assertEqual(job["name"], "Senior Nurse")
+        self.assertEqual(job["category"], "Health Care")
+        self.assertEqual(job["country"], "United Arab Emirates")
+        self.assertEqual(job["currency"], "AED")
+        self.assertEqual(job["sourcing_partner"], "Agency One")
+        self.assertEqual(job["client"], "Agency One")
 
 
 if __name__ == "__main__":

@@ -243,7 +243,6 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
             ["Vacancies", `${detail.remaining ?? detail.vacancy} remaining of ${detail.vacancy}`],
             ["Experience", detail.experience],
             ["Qualification", detail.qualification],
-            ["Client", detail.client || "Not specified"],
             ["Sourcing partner", detail.sourcing_partner || "Not specified"],
             ["Deadline", detail.deadline ? new Date(detail.deadline).toLocaleDateString() : "Not specified"],
             ["Gender", detail.gender || "Not specified"],

@@ -258,7 +258,6 @@ export interface JobInput {
   status: JobStatus;
   country: string;
   location: string;
-  client: string;
   salary: string;
   currency: string;
   vacancy: number;

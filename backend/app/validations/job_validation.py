@@ -1,12 +1,17 @@
+import re
 from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, Field
 
+from app.validations.text_validation import normalize_text
 
-def clean_text(value):
-    return None if value is None else " ".join(str(value).split()) or None
 
+def normalize_currency(value: object) -> str | None:
+    text = normalize_text(value)
+    if text and re.fullmatch(r"[A-Za-z]{3}", text):
+        return text.upper()
+    return text
 
 def parse_date(value):
     if isinstance(value, datetime):
@@ -21,11 +26,13 @@ def parse_date(value):
 
 
 RequiredText = Annotated[str, Field(max_length=150),
-                         BeforeValidator(clean_text)]
+                         BeforeValidator(normalize_text)]
 OptionalText = Annotated[Annotated[str, Field(max_length=500)] | None,
-                         BeforeValidator(clean_text)]
+                         BeforeValidator(normalize_text)]
 SheetDate = Annotated[date | None, BeforeValidator(parse_date)]
 JobStatus = Annotated[Literal["Open", "On Hold", "Closed"],
-                      BeforeValidator(lambda v: str(v).strip().title())]
+                      BeforeValidator(normalize_text)]
 Gender = Annotated[Literal["Male", "Female", "Any"],
-                   BeforeValidator(lambda v: str(v).strip().title())]
+                   BeforeValidator(normalize_text)]
+Currency = Annotated[str, Field(max_length=150),
+                     BeforeValidator(normalize_currency)]

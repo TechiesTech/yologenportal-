@@ -8,6 +8,7 @@ from app.validations.candidate_validation import (
     BirthDate, EmpId, PassportNumber, Stage)
 from app.validations.job_validation import (
     OptionalText, RequiredText, SheetDate)
+from app.validations.text_validation import normalize_text
 
 
 class ReferredBy(BaseModel):
@@ -17,6 +18,11 @@ class ReferredBy(BaseModel):
     emp_id: EmpId | None = None
     name: Name | None = None
     mobile: Mobile | None = None
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def normalize_type(cls, value: object) -> object:
+        return normalize_text(value)
 
     @model_validator(mode="after")
     def check_referrer(self):
@@ -43,6 +49,11 @@ class CandidateIntake(BaseModel):
     referred_by: ReferredBy
     notes: OptionalText = None
 
+    @field_validator("gender", mode="before")
+    @classmethod
+    def normalize_gender(cls, value: object) -> object:
+        return normalize_text(value)
+
     @field_validator("job_id", mode="before")
     @classmethod
     def normalize_job_id(cls, value: object) -> str:
@@ -65,6 +76,11 @@ class CandidateDetails(BaseModel):
     expected_salary: OptionalText = None
     available_from: SheetDate = None
     call_notes: OptionalText = None
+
+    @field_validator("marital_status", mode="before")
+    @classmethod
+    def normalize_marital_status(cls, value: object) -> object:
+        return normalize_text(value)
 
 
 class AssignCounsellor(BaseModel):
@@ -92,6 +108,11 @@ class DocumentReview(BaseModel):
 
     status: Literal["Verified", "Rejected"]
     reason: OptionalText = None
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def normalize_status(cls, value: object) -> object:
+        return normalize_text(value)
 
     @model_validator(mode="after")
     def check_reason(self):

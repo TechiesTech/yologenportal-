@@ -2,6 +2,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, EmailStr, Field
 
+from app.validations.text_validation import normalize_text
+
 COMMON_PASSWORDS = {
     "password", "password123", "12345678", "123456789", "admin123",
     "qwerty123", "welcome123", "password@123", "admin@123", "welcome@123",
@@ -9,7 +11,7 @@ COMMON_PASSWORDS = {
 
 
 def check_name(value: str) -> str:
-    value = " ".join(value.split())
+    value = normalize_text(value) or ""
     if not 2 <= len(value) <= 50:
         raise ValueError("Name must be 2 to 50 characters")
     return value
