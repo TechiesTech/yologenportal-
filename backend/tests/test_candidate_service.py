@@ -438,8 +438,8 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
                     candidate_service_module, "UPLOADS",
                     Path(temporary_directory)):
                 for doc_type in (
-                        "passport_front", "passport_back", "photo",
-                        "resume", "education"):
+                        "passport_front", "passport_back", "pan_card",
+                        "aadhar_card", "photo", "resume", "education"):
                     await self.service.upload(
                         application_id, doc_type, b"%PDF valid document",
                         self.counsellor)

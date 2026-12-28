@@ -36,8 +36,19 @@ PanNumber = Annotated[str, BeforeValidator(normalize_upper),
                       StringConstraints(pattern=r"^[A-Z]{5}[0-9]{4}[A-Z]$")]
 AadharNumber = Annotated[str, BeforeValidator(normalize_aadhar),
                          StringConstraints(pattern=r"^[2-9][0-9]{11}$")]
-EmpId = Annotated[str, StringConstraints(
-    strip_whitespace=True, to_upper=True, pattern=r"^YG\d{5,}$")]
+EmpId = Annotated[str, BeforeValidator(normalize_upper),
+                  StringConstraints(pattern=r"^YG\d{5,}$")]
+JobId = Annotated[str, BeforeValidator(normalize_upper),
+                  StringConstraints(pattern=r"^YGJ\d{7,}$")]
+ReferrerType = Annotated[Literal[
+    "Employee", "Counsellor", "Candidate", "External",
+    "Social Media", "Direct"], BeforeValidator(normalize_text)]
+CandidateGender = Annotated[Literal["Male", "Female", "Other"],
+                            BeforeValidator(normalize_text)]
+MaritalStatus = Annotated[Literal["Single", "Married", "Other"],
+                          BeforeValidator(normalize_text)]
+ReviewStatus = Annotated[Literal["Verified", "Rejected"],
+                         BeforeValidator(normalize_text)]
 Stage = Annotated[Literal[
     "Profile Confirmed", "Documents Pending", "Documents Verified",
     "Interview", "Selected", "Visa Processing", "Joined", "Rejected",

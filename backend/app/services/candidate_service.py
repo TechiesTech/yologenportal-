@@ -26,7 +26,8 @@ EMPLOYEE_VIEW = {
     "_id": 0, "application_id": 1, "name": 1, "job_id": 1,
     "job_name": 1, "stage": 1, "assigned_to.name": 1}
 REQUIRED_DOCS = (
-    "passport_front", "passport_back", "photo", "resume", "education")
+    "passport_front", "passport_back", "pan_card", "aadhar_card",
+    "photo", "resume", "education")
 CLOSED = ["Joined", "Rejected", "Withdrawn"]
 EMPLOYEE_FIELDS = (
     "application_id", "name", "mobile", "job_id", "job_name", "stage")

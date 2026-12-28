@@ -1,0 +1,1096 @@
+import { useCallback, useEffect, useState } from "react";
+import { Check, ChevronRight, Eye, FileText, LoaderCircle, Upload, X } from "lucide-react";
+import { candidateApi } from "./candidateApi";
+import {
+  ALLOWED_DOC_TYPES,
+  DOCUMENT_LIST,
+  MAX_DOC_BYTES,
+  PIPELINE_STAGES,
+  REQUIRED_DOCS,
+} from "./candidateConstants";
+
+const NEXT_STEP_GUIDANCE = {
+  New: "Step 2 (Admin): Assign an active counsellor.",
+  Assigned: "Step 3 (Counsellor): Call candidate, confirm profile & move to Profile Confirmed.",
+  "Profile Confirmed": "Step 4 (Counsellor): Save candidate consent & details, then move to Documents Pending.",
+  "Documents Pending": "Step 5 (Counsellor): Upload and verify all 5 required documents before Documents Verified.",
+  "Documents Verified": "Step 6 (Counsellor): Schedule an interview date and move to Interview.",
+  Interview: "Step 6 (Counsellor): Record interview outcome and move to Selected.",
+  Selected: "Step 6 (Counsellor): Ensure passport number & expiry are saved before Visa Processing.",
+  "Visa Processing": "Step 6 (Counsellor): Mark as Joined once candidate starts.",
+  Joined: "Process complete — Candidate has joined.",
+  Rejected: "Closed — Candidate application was rejected.",
+  Withdrawn: "Closed — Candidate withdrew application.",
+};
+
+const DETAIL_FIELDS = [
+  { key: "father_name", label: "Father name" },
+  {
+    key: "passport_number",
+    label: "Passport number",
+    pattern: "[A-Za-z][0-9]{7}",
+    maxLength: 8,
+    placeholder: "e.g. N1234567",
+    title: "1 uppercase letter followed by 7 digits (e.g. N1234567)",
+  },
+  { key: "passport_expiry", label: "Passport expiry", type: "date" },
+  {
+    key: "pan_number",
+    label: "PAN number",
+    pattern: "[A-Za-z]{5}[0-9]{4}[A-Za-z]",
+    maxLength: 10,
+    placeholder: "e.g. ABCDE1234F",
+    title: "5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)",
+  },
+  {
+    key: "aadhar_number",
+    label: "Aadhaar number",
+    pattern: "[2-9][0-9]{11}",
+    maxLength: 12,
+    placeholder: "12-digit Aadhaar number",
+    title: "12 digits starting with 2–9 (e.g. 234567890123)",
+  },
+  { key: "current_location", label: "Current location" },
+  { key: "address", label: "Address" },
+  { key: "emergency_name", label: "Emergency contact name" },
+  { key: "emergency_mobile", label: "Emergency contact mobile", type: "tel" },
+  { key: "overseas_experience", label: "Overseas experience" },
+  { key: "languages", label: "Languages" },
+  { key: "expected_salary", label: "Expected salary" },
+  { key: "available_from", label: "Available from", type: "date" },
+];
+
+const INITIAL_DETAILS = {
+  father_name: "",
+  passport_number: "",
+  passport_expiry: "",
+  pan_number: "",
+  aadhar_number: "",
+  address: "",
+  current_location: "",
+  marital_status: "",
+  emergency_name: "",
+  emergency_mobile: "",
+  overseas_experience: "",
+  languages: "",
+  expected_salary: "",
+  available_from: "",
+};
+
+const inputClass =
+  "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-purple-400 focus:ring-4 focus:ring-purple-100";
+
+function dateValue(value) {
+  return value ? String(value).slice(0, 10) : "";
+}
+
+export default function CandidateDetailsModal({
+  applicationId,
+  profile,
+  onClose,
+  onChanged,
+  notify,
+}) {
+  const [candidate, setCandidate] = useState(null);
+  const [counsellors, setCounsellors] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+  const [details, setDetails] = useState(INITIAL_DETAILS);
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [interviewDate, setInterviewDate] = useState("");
+  const [stageNotes, setStageNotes] = useState("");
+  const [followUpDate, setFollowUpDate] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [reviewingDoc, setReviewingDoc] = useState(null);
+  const [reviewStatus, setReviewStatus] = useState("Verified");
+  const [reviewReason, setReviewReason] = useState("");
+  const [selectedStep, setSelectedStep] = useState("");
+  const [confirmExit, setConfirmExit] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await candidateApi.getCandidate(applicationId);
+      setCandidate(result);
+      setDetails({
+        father_name: result.father_name ?? "",
+        passport_number: (result.passport_number ?? "").toUpperCase(),
+        passport_expiry: dateValue(result.passport_expiry),
+        pan_number: (result.pan_number ?? "").toUpperCase(),
+        aadhar_number: result.aadhar_number ?? "",
+        address: result.address ?? "",
+        current_location: result.current_location ?? "",
+        marital_status: result.marital_status ?? "",
+        emergency_name: result.emergency_name ?? "",
+        emergency_mobile: result.emergency_mobile ?? "",
+        overseas_experience: result.overseas_experience ?? "",
+        languages: result.languages ?? "",
+        expected_salary: result.expected_salary ?? "",
+        available_from: dateValue(result.available_from),
+      });
+      setConsentAccepted(!!result.consent_at);
+      setInterviewDate(dateValue(result.interview_date));
+      setFollowUpDate(dateValue(result.follow_up_date));
+      setAssignee(result.assigned_to?.emp_id ?? "");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load candidate details");
+    } finally {
+      setLoading(false);
+    }
+  }, [applicationId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !working) onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose, working]);
+
+  useEffect(() => {
+    if (profile.role !== "admin") return;
+    let active = true;
+    candidateApi
+      .listActiveEmployees("counsellor")
+      .then((result) => {
+        if (active) setCounsellors(result.items || []);
+      })
+      .catch((cause) => {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "Could not load active counsellors");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile.role]);
+
+  async function runAction(action, successMessage) {
+    setWorking(true);
+    setError("");
+    setFieldErrors({});
+    try {
+      const result = await action();
+      notify(result?.message || successMessage);
+      await load();
+      await onChanged();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : successMessage;
+      setError(message);
+      if (cause && typeof cause === "object" && "fieldErrors" in cause && cause.fieldErrors) {
+        setFieldErrors(cause.fieldErrors);
+      }
+      notify(message, "error");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  function updateDetail(key, value) {
+    const nextValue =
+      key === "passport_number" || key === "pan_number"
+        ? value.toUpperCase()
+        : value;
+    setDetails((cur) => ({ ...cur, [key]: nextValue }));
+    setFieldErrors((cur) => {
+      if (!cur[key]) return cur;
+      const next = { ...cur };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function buildDetailsPayload() {
+    const raw = {
+      ...details,
+      ...(consentAccepted ? { consent: true } : {}),
+    };
+    return Object.fromEntries(
+      Object.entries(raw)
+        .map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])
+        .filter(([, value]) => value !== "" && value !== null && value !== undefined && value !== false),
+    );
+  }
+
+  function saveDetails(e) {
+    e.preventDefault();
+    void runAction(
+      () => candidateApi.updateDetails(applicationId, buildDetailsPayload()),
+      "Candidate details saved",
+    );
+  }
+
+  function saveAndConfirmProfile() {
+    void runAction(async () => {
+      if (consentAccepted) {
+        await candidateApi.updateDetails(applicationId, buildDetailsPayload());
+      }
+      return candidateApi.changeStage(applicationId, { stage: "Profile Confirmed" });
+    }, "Profile confirmed");
+  }
+
+  function uploadDocument(docType, file) {
+    if (!file) return;
+    if (!ALLOWED_DOC_TYPES.includes(file.type)) {
+      setError("Use PDF, JPG or PNG files only.");
+      return;
+    }
+    if (file.size > MAX_DOC_BYTES) {
+      setError("Documents must be 5 MB or smaller.");
+      return;
+    }
+    void runAction(
+      () => candidateApi.uploadDocument(applicationId, docType, file),
+      "Document uploaded",
+    );
+  }
+
+  async function openDocumentBlob(docType) {
+    setWorking(true);
+    setError("");
+    try {
+      await candidateApi.openDocument(applicationId, docType);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Could not open document";
+      setError(message);
+      notify(message, "error");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  function submitReview(e) {
+    e.preventDefault();
+    if (!reviewingDoc) return;
+    void runAction(
+      () =>
+        candidateApi.reviewDocument(applicationId, reviewingDoc, {
+          status: reviewStatus,
+          reason: reviewStatus === "Rejected" ? reviewReason.trim() : undefined,
+        }),
+      `Document ${reviewStatus.toLowerCase()}`,
+    );
+    setReviewingDoc(null);
+    setReviewReason("");
+  }
+
+  if (loading && !candidate) {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-end bg-slate-950/50 p-0 backdrop-blur-sm sm:place-items-center sm:p-5">
+        <div className="flex min-h-40 w-full max-w-3xl items-center justify-center gap-2 rounded-t-2xl bg-white text-xs text-slate-500 sm:rounded-2xl">
+          <LoaderCircle className="animate-spin" size={17} />
+          Loading candidate…
+        </div>
+      </div>
+    );
+  }
+
+  const isEmployee = profile.role === "employee";
+  const canManage = profile.role === "admin" || profile.role === "counsellor";
+  const consentRecorded = !!candidate?.consent_at;
+  const currentStage = candidate?.stage ?? "";
+  const currentStageIndex = PIPELINE_STAGES.indexOf(currentStage);
+  const isClosedExit = currentStage === "Rejected" || currentStage === "Withdrawn";
+  const previousStage = currentStageIndex > 0 ? PIPELINE_STAGES[currentStageIndex - 1] : null;
+  const nextStage =
+    currentStageIndex >= 0 && currentStageIndex < PIPELINE_STAGES.length - 1
+      ? PIPELINE_STAGES[currentStageIndex + 1]
+      : null;
+  const activeStep = selectedStep || nextStage || currentStage;
+  const guidanceText = NEXT_STEP_GUIDANCE[currentStage] ?? "";
+
+  const requiredDocsVerified = REQUIRED_DOCS.every(
+    (doc) => candidate?.documents?.[doc]?.status === "Verified",
+  );
+  const hasPassportForVisa = !!(
+    (candidate?.passport_number || details.passport_number.trim()) &&
+    (candidate?.passport_expiry || details.passport_expiry.trim())
+  );
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !working) onClose();
+      }}
+    >
+      <section
+        className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-7"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="candidate-detail-title"
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">
+              {candidate?.application_id ?? applicationId} · {candidate?.job_id ?? ""}
+            </p>
+            <h2 id="candidate-detail-title" className="font-serif text-2xl text-slate-900">
+              {candidate?.name ?? "Candidate details"}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {candidate?.job_name ?? "Candidate record"} · {currentStage}
+            </p>
+          </div>
+          <button
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+            type="button"
+            aria-label="Close"
+            disabled={working}
+            onClick={onClose}
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+          >
+            {error}
+            <button type="button" className="shrink-0 font-semibold underline" onClick={() => void load()}>
+              Refresh
+            </button>
+          </div>
+        )}
+
+        {!candidate ? (
+          <div className="py-10 text-center text-xs text-slate-500">
+            Candidate record unavailable.
+          </div>
+        ) : isEmployee ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
+              {[
+                ["Application ID", candidate.application_id],
+                ["Opportunity", `${candidate.job_id} · ${candidate.job_name}`],
+                ["Candidate name", candidate.name],
+                ["Mobile", candidate.mobile || "—"],
+                ["Current stage", candidate.stage],
+                ["Assigned counsellor", candidate.assigned_to?.name || "Unassigned"],
+              ].map(([label, val]) => (
+                <div key={label}>
+                  <span className="block text-[10px] text-slate-500">{label}</span>
+                  <strong className="mt-0.5 block text-xs font-semibold text-slate-800">
+                    {val}
+                  </strong>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Candidate profile details and documents are read-only for your role.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Recruitment progress (click any stage)
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                  {previousStage && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStep(previousStage)}
+                      className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800 hover:bg-emerald-200"
+                    >
+                      Previous: {previousStage}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStep(currentStage)}
+                    className={`rounded-full px-2.5 py-0.5 ${
+                      isClosedExit
+                        ? "bg-rose-100 text-rose-700"
+                        : "bg-purple-100 text-purple-800 hover:bg-purple-200"
+                    }`}
+                  >
+                    Current: {currentStage}
+                  </button>
+                  {nextStage && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStep(nextStage)}
+                      className="rounded-full border border-purple-300 bg-white px-2.5 py-0.5 text-purple-700 hover:bg-purple-50"
+                    >
+                      Next: {nextStage}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto pb-1">
+                <ol className="flex min-w-[780px] items-center">
+                  {PIPELINE_STAGES.map((step, index) => {
+                    const isDone = currentStageIndex > index;
+                    const isCurrent = currentStageIndex === index;
+                    const isNext = currentStageIndex >= 0 && currentStageIndex + 1 === index;
+                    const isFocused = activeStep === step;
+                    return (
+                      <li key={step} className="flex flex-1 items-center last:flex-none">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStep(step)}
+                          className={`flex flex-col items-center rounded-lg px-1.5 py-1 text-center transition ${
+                            isFocused ? "bg-white shadow-sm ring-1 ring-purple-300" : "hover:bg-white/70"
+                          }`}
+                        >
+                          <span
+                            className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold transition ${
+                              isDone
+                                ? "bg-emerald-600 text-white"
+                                : isCurrent
+                                  ? "bg-purple-700 text-white ring-4 ring-purple-100"
+                                  : isNext
+                                    ? "border-2 border-purple-400 bg-purple-50 text-purple-700"
+                                    : "border border-slate-300 bg-white text-slate-400"
+                            }`}
+                          >
+                            {isDone ? <Check size={12} /> : index + 1}
+                          </span>
+                          <span
+                            className={`mt-1.5 whitespace-nowrap text-[10px] ${
+                              isCurrent
+                                ? "font-bold text-purple-800"
+                                : isDone
+                                  ? "font-semibold text-emerald-700"
+                                  : isNext
+                                    ? "font-semibold text-purple-700"
+                                    : "text-slate-400"
+                            }`}
+                          >
+                            {step}
+                          </span>
+                          <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wide text-slate-400">
+                            {isDone ? "Previous" : isCurrent ? "Current" : isNext ? "Next" : ""}
+                          </span>
+                        </button>
+                        {index < PIPELINE_STAGES.length - 1 && (
+                          <div
+                            className={`mx-1 mb-5 h-0.5 flex-1 ${
+                              isDone ? "bg-emerald-400" : isCurrent ? "bg-purple-300" : "bg-slate-200"
+                            }`}
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              {guidanceText && (
+                <p className="mt-2 flex items-center gap-1.5 rounded-lg border border-slate-100 bg-white px-3 py-2 text-[11px] font-medium text-slate-700">
+                  <ChevronRight size={14} className="shrink-0 text-purple-700" />
+                  <span>{guidanceText}</span>
+                </p>
+              )}
+            </div>
+
+            {activeStep === "New" && (
+              <div className="mb-5 rounded-xl border border-slate-200 p-4">
+                <h3 className="text-xs font-semibold text-slate-800">
+                  Intake details (Read-only · Stage: New)
+                </h3>
+                <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-slate-50/70 p-3 text-xs sm:grid-cols-3">
+                  <div><span className="block text-[10px] text-slate-500">Opportunity</span><strong className="text-slate-800">{candidate.job_id} · {candidate.job_name}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Mobile</span><strong className="text-slate-800">{candidate.mobile || "—"}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Email</span><strong className="text-slate-800">{candidate.email || "—"}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Father name</span><strong className="text-slate-800">{candidate.father_name || "—"}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Date of birth</span><strong className="text-slate-800">{candidate.date_of_birth || "—"}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Gender</span><strong className="text-slate-800">{candidate.gender || "—"}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Experience</span><strong className="text-slate-800">{candidate.experience || "—"}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Qualification</span><strong className="text-slate-800">{candidate.qualification || "—"}</strong></div>
+                  <div><span className="block text-[10px] text-slate-500">Referred by</span><strong className="text-slate-800">{candidate.referred_by?.type || "—"}{candidate.referred_by?.name ? ` · ${candidate.referred_by.name}` : ""}</strong></div>
+                  <div className="col-span-2 sm:col-span-3"><span className="block text-[10px] text-slate-500">Intake notes</span><strong className="text-slate-800">{candidate.notes || "—"}</strong></div>
+                </div>
+              </div>
+            )}
+
+            {activeStep === "Assigned" && (
+              <div className="mb-5 rounded-xl border border-slate-200 p-4">
+                <h3 className="text-xs font-semibold text-slate-800">
+                  Counsellor assignment (Stage: Assigned)
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Current counsellor: <strong className="text-slate-800">{candidate.assigned_to?.name ?? "Unassigned"}</strong>
+                  {candidate.assigned_to?.emp_id ? ` (${candidate.assigned_to.emp_id})` : ""}
+                </p>
+                {profile.role === "admin" && (
+                  <form
+                    className="mt-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (assignee) {
+                        void runAction(
+                          () => candidateApi.assignCounsellor(applicationId, assignee),
+                          "Counsellor assigned",
+                        );
+                      }
+                    }}
+                  >
+                    {counsellors.length === 0 ? (
+                      <p className="text-xs text-slate-500">No active counsellors available.</p>
+                    ) : (
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <select
+                          className={`${inputClass} mt-0 min-w-0 flex-1`}
+                          aria-label="Assign counsellor"
+                          value={assignee}
+                          onChange={(e) => setAssignee(e.target.value)}
+                        >
+                          <option value="">Select a counsellor</option>
+                          {counsellors.map((m) => (
+                            <option key={m.id} value={m.emp_id}>
+                              {m.name} · {m.emp_id}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                          disabled={!assignee || working}
+                        >
+                          {working ? "Saving…" : "Assign"}
+                        </button>
+                      </div>
+                    )}
+                  </form>
+                )}
+              </div>
+            )}
+
+            {activeStep === "Profile Confirmed" && canManage && (
+              <form className="mb-5 rounded-xl border border-slate-200 p-4" onSubmit={saveDetails}>
+                <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                  <div>
+                    <h3 className="text-xs font-semibold text-slate-800">
+                      Consent & candidate details (Stage: Profile Confirmed)
+                    </h3>
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      Save candidate consent first before storing details or uploading documents.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={consentAccepted}
+                      disabled={consentRecorded}
+                      onChange={(e) => setConsentAccepted(e.target.checked)}
+                    />
+                    Consent obtained from candidate
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {DETAIL_FIELDS.map(({ key, label, type, pattern, maxLength, placeholder, title }) => (
+                    <label key={key} className="block text-xs font-semibold text-slate-600">
+                      {label}
+                      <input
+                        className={`${inputClass} ${
+                          key === "passport_number" || key === "pan_number" ? "uppercase" : ""
+                        } ${fieldErrors[key] ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100" : ""}`}
+                        type={type || "text"}
+                        pattern={pattern}
+                        placeholder={placeholder}
+                        title={title}
+                        maxLength={maxLength ?? (key === "address" ? 500 : 150)}
+                        value={details[key]}
+                        onChange={(e) => updateDetail(key, e.target.value)}
+                      />
+                      {fieldErrors[key] && (
+                        <span className="mt-1 block text-[11px] font-medium text-rose-700">
+                          {fieldErrors[key]}
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Marital status
+                    <select
+                      className={`${inputClass} ${fieldErrors.marital_status ? "border-rose-400" : ""}`}
+                      value={details.marital_status}
+                      onChange={(e) => updateDetail("marital_status", e.target.value)}
+                    >
+                      <option value="">Not specified</option>
+                      <option>Single</option>
+                      <option>Married</option>
+                      <option>Other</option>
+                    </select>
+                    {fieldErrors.marital_status && (
+                      <span className="mt-1 block text-[11px] font-medium text-rose-700">
+                        {fieldErrors.marital_status}
+                      </span>
+                    )}
+                  </label>
+                </div>
+
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-purple-200 bg-purple-50 px-4 py-2.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 disabled:opacity-50"
+                    disabled={!consentAccepted || working}
+                  >
+                    {working ? "Saving…" : "Save candidate details"}
+                  </button>
+                  {currentStage !== "Profile Confirmed" && (
+                    <button
+                      type="button"
+                      className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                      disabled={!candidate.assigned_to || working}
+                      onClick={saveAndConfirmProfile}
+                    >
+                      Mark Profile Confirmed
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+
+            {(activeStep === "Documents Pending" || activeStep === "Documents Verified") && canManage && (
+              <section className="mb-5 rounded-xl border border-slate-200 p-4">
+                <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                  <div>
+                    <h3 className="text-xs font-semibold text-slate-800">
+                      Candidate documents (Stage: {activeStep})
+                    </h3>
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      PDF, JPG or PNG · maximum 5 MB. View opens securely with auth header.
+                    </p>
+                  </div>
+                  {!consentRecorded && (
+                    <span className="text-[10px] font-semibold text-amber-800">
+                      Upload locked: save consent in Profile Confirmed first.
+                    </span>
+                  )}
+                </div>
+
+                <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Required checklist for Documents Verified ({REQUIRED_DOCS.filter((d) => candidate.documents?.[d]?.status === "Verified").length}/{REQUIRED_DOCS.length} verified)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {DOCUMENT_LIST.filter((d) => d.required).map((doc) => {
+                      const status = candidate.documents?.[doc.type]?.status;
+                      const ok = status === "Verified";
+                      return (
+                        <span
+                          key={doc.type}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                            ok ? "bg-emerald-100 text-emerald-800" : "bg-white text-slate-600 border border-slate-200"
+                          }`}
+                        >
+                          {ok && <Check size={11} />}
+                          {doc.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {DOCUMENT_LIST.map(({ type, label, required }) => {
+                    const doc = candidate.documents?.[type];
+                    return (
+                      <div
+                        key={type}
+                        className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2.5"
+                      >
+                        <FileText className="shrink-0 text-slate-400" size={15} />
+                        <div className="min-w-0 flex-1">
+                          <strong className="block truncate text-[11px] font-semibold text-slate-700">
+                            {label}
+                            {required ? " *" : ""}
+                          </strong>
+                          <span
+                            className={`mt-0.5 block text-[10px] ${
+                              doc?.status === "Verified"
+                                ? "text-emerald-700"
+                                : doc?.status === "Rejected"
+                                  ? "text-rose-700"
+                                  : "text-slate-500"
+                            }`}
+                          >
+                            {doc?.status ?? "Not uploaded"}
+                            {doc?.reason ? ` · ${doc.reason}` : ""}
+                          </span>
+                        </div>
+                        {doc && (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:text-purple-700 disabled:opacity-50"
+                            title={`View ${label}`}
+                            disabled={working}
+                            onClick={() => void openDocumentBlob(type)}
+                          >
+                            <Eye size={13} />
+                            View
+                          </button>
+                        )}
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:border-purple-200 hover:text-purple-700 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                          <Upload size={13} />
+                          {doc ? "Replace" : "Upload"}
+                          <input
+                            className="sr-only"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            disabled={!consentRecorded || working}
+                            onChange={(e) => {
+                              uploadDocument(type, e.target.files?.[0]);
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+                        {doc && (
+                          <>
+                            <button
+                              type="button"
+                              className="rounded-md p-1.5 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                              title="Verify document"
+                              disabled={working}
+                              onClick={() => {
+                                setReviewingDoc(type);
+                                setReviewStatus("Verified");
+                                setReviewReason("");
+                              }}
+                            >
+                              <Check size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className="text-[10px] font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                              disabled={working}
+                              onClick={() => {
+                                setReviewingDoc(type);
+                                setReviewStatus("Rejected");
+                                setReviewReason("");
+                              }}
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {reviewingDoc && (
+                  <form
+                    className="mt-3 grid gap-2 rounded-lg border border-purple-100 bg-purple-50/60 p-3 sm:grid-cols-[1fr_2fr_auto]"
+                    onSubmit={submitReview}
+                  >
+                    <label className="text-[10px] font-semibold text-slate-600">
+                      Review result
+                      <select
+                        className={`${inputClass} mt-1`}
+                        value={reviewStatus}
+                        onChange={(e) => setReviewStatus(e.target.value)}
+                      >
+                        <option>Verified</option>
+                        <option>Rejected</option>
+                      </select>
+                    </label>
+                    {reviewStatus === "Rejected" ? (
+                      <label className="text-[10px] font-semibold text-slate-600">
+                        Reason required
+                        <input
+                          className={inputClass}
+                          required
+                          maxLength={250}
+                          value={reviewReason}
+                          onChange={(e) => setReviewReason(e.target.value)}
+                        />
+                      </label>
+                    ) : (
+                      <div className="self-end pb-2 text-[10px] text-slate-500">
+                        Mark this document as verified.
+                      </div>
+                    )}
+                    <div className="flex items-end gap-2">
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-purple-700 px-3 py-2.5 text-[10px] font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                        disabled={working}
+                      >
+                        {working ? "Saving…" : "Save review"}
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-lg border border-slate-200 px-3 py-2.5 text-[10px] font-semibold text-slate-600 hover:bg-white"
+                        onClick={() => setReviewingDoc(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                  {activeStep === "Documents Pending" && currentStage !== "Documents Pending" && (
+                    <button
+                      type="button"
+                      className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                      disabled={!candidate.assigned_to || working}
+                      onClick={() =>
+                        void runAction(
+                          () => candidateApi.changeStage(applicationId, { stage: "Documents Pending" }),
+                          "Moved to Documents Pending",
+                        )
+                      }
+                    >
+                      Mark Documents Pending
+                    </button>
+                  )}
+                  {activeStep === "Documents Verified" && currentStage !== "Documents Verified" && (
+                    <button
+                      type="button"
+                      className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                      disabled={!candidate.assigned_to || !requiredDocsVerified || working}
+                      onClick={() =>
+                        void runAction(
+                          () => candidateApi.changeStage(applicationId, { stage: "Documents Verified" }),
+                          "Moved to Documents Verified",
+                        )
+                      }
+                    >
+                      Mark Documents Verified
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {(activeStep === "Interview" ||
+              activeStep === "Selected" ||
+              activeStep === "Visa Processing" ||
+              activeStep === "Joined" ||
+              isClosedExit) &&
+              canManage && (
+                <div className="mb-5 grid gap-5 lg:grid-cols-2">
+                  <form
+                    className="rounded-xl border border-slate-200 p-4"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void runAction(async () => {
+                        if (
+                          activeStep === "Visa Processing" &&
+                          consentAccepted &&
+                          details.passport_number.trim() &&
+                          details.passport_expiry.trim()
+                        ) {
+                          await candidateApi.updateDetails(applicationId, {
+                            passport_number: details.passport_number.trim(),
+                            passport_expiry: details.passport_expiry.trim(),
+                          });
+                        }
+                        return candidateApi.changeStage(applicationId, {
+                          stage: activeStep,
+                          interview_date: activeStep === "Interview" ? interviewDate : undefined,
+                          notes: stageNotes.trim() || undefined,
+                        });
+                      }, `Moved to ${activeStep}`);
+                    }}
+                  >
+                    <h3 className="text-xs font-semibold text-slate-800">
+                      Stage action: {activeStep}
+                    </h3>
+                    {activeStep === "Interview" && (
+                      <label className="mt-3 block text-xs font-semibold text-slate-600">
+                        Interview date <span className="text-rose-600">*</span>
+                        <input
+                          className={inputClass}
+                          required
+                          type="date"
+                          value={interviewDate}
+                          onChange={(e) => setInterviewDate(e.target.value)}
+                        />
+                      </label>
+                    )}
+                    {activeStep === "Visa Processing" && (
+                      <div className="mt-3 space-y-2 rounded-lg bg-slate-50 p-3">
+                        <p className="text-[11px] font-medium text-slate-700">
+                          Passport number and expiry are required before Visa Processing.
+                        </p>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Passport number
+                            <input
+                              className={`${inputClass} uppercase`}
+                              pattern="[A-Za-z][0-9]{7}"
+                              maxLength={8}
+                              placeholder="e.g. N1234567"
+                              value={details.passport_number}
+                              onChange={(e) => updateDetail("passport_number", e.target.value)}
+                            />
+                          </label>
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Passport expiry
+                            <input
+                              className={inputClass}
+                              type="date"
+                              value={details.passport_expiry}
+                              onChange={(e) => updateDetail("passport_expiry", e.target.value)}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+                    <label className="mt-3 block text-xs font-semibold text-slate-600">
+                      Stage notes
+                      <textarea
+                        className={`${inputClass} min-h-16 resize-y`}
+                        maxLength={500}
+                        value={stageNotes}
+                        onChange={(e) => setStageNotes(e.target.value)}
+                      />
+                    </label>
+                    {!isClosedExit && (
+                      <button
+                        type="submit"
+                        className="mt-3 rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                        disabled={
+                          !candidate.assigned_to ||
+                          working ||
+                          (activeStep === "Interview" && !interviewDate) ||
+                          (activeStep === "Visa Processing" && !hasPassportForVisa)
+                        }
+                      >
+                        {working ? "Saving…" : `Move to ${activeStep}`}
+                      </button>
+                    )}
+                  </form>
+
+                  <form
+                    className="rounded-xl border border-slate-200 p-4"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (followUpDate) {
+                        void runAction(
+                          () => candidateApi.setFollowUp(applicationId, followUpDate),
+                          "Follow-up saved",
+                        );
+                      }
+                    }}
+                  >
+                    <h3 className="text-xs font-semibold text-slate-800">Follow-up reminder</h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Set or update the next follow-up date.
+                    </p>
+                    <label className="mt-3 block text-xs font-semibold text-slate-600">
+                      Follow-up date
+                      <input
+                        className={inputClass}
+                        type="date"
+                        required
+                        value={followUpDate}
+                        onChange={(e) => setFollowUpDate(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="mt-3 rounded-lg border border-purple-200 bg-purple-50 px-4 py-2.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 disabled:opacity-50"
+                      disabled={!followUpDate || working}
+                    >
+                      {working ? "Saving…" : "Save reminder"}
+                    </button>
+                  </form>
+                </div>
+              )}
+
+            {canManage && !isClosedExit && (
+              <div className="mb-5 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3">
+                {confirmExit ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-rose-800">
+                      Confirm marking this candidate as {confirmExit}?
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="rounded-lg bg-rose-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-800 disabled:opacity-50"
+                        disabled={working}
+                        onClick={() => {
+                          const target = confirmExit;
+                          setConfirmExit("");
+                          void runAction(
+                            () => candidateApi.changeStage(applicationId, { stage: target }),
+                            `Marked as ${target}`,
+                          );
+                        }}
+                      >
+                        Yes, mark {confirmExit}
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        onClick={() => setConfirmExit("")}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-slate-600">
+                      Close application if candidate is not moving forward:
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        disabled={!candidate.assigned_to || working}
+                        onClick={() => setConfirmExit("Rejected")}
+                      >
+                        Mark Rejected
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                        disabled={!candidate.assigned_to || working}
+                        onClick={() => setConfirmExit("Withdrawn")}
+                      >
+                        Mark Withdrawn
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {candidate.history && candidate.history.length > 0 && (
+              <section className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-xs font-semibold text-slate-800">Recent activity</h3>
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {candidate.history
+                    .slice(-6)
+                    .reverse()
+                    .map((entry, index) => (
+                      <li key={`${entry.at}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2">
+                        <strong className="block text-[10px] font-medium text-slate-700">
+                          {entry.action}
+                        </strong>
+                        <span className="mt-1 block text-[9px] text-slate-500">
+                          {entry.by} · {entry.at ? new Date(entry.at).toLocaleString() : ""}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+

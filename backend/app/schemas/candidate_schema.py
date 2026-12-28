@@ -1,30 +1,22 @@
 from typing import Literal
 
-from pydantic import (
-    BaseModel, ConfigDict, Field, field_validator, model_validator)
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.validations.auth_validation import Email, Mobile, Name
 from app.validations.candidate_validation import (
-    AadharNumber, BirthDate, EmpId, PanNumber, PassportNumber, Stage)
+    AadharNumber, BirthDate, CandidateGender, EmpId, JobId, MaritalStatus,
+    PanNumber, PassportNumber, ReferrerType, ReviewStatus, Stage)
 from app.validations.job_validation import (
     OptionalText, RequiredText, SheetDate)
-from app.validations.text_validation import normalize_text
 
 
 class ReferredBy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    type: Literal[
-        "Employee", "Counsellor", "Candidate", "External",
-        "Social Media", "Direct"]
+    type: ReferrerType
     emp_id: EmpId | None = None
     name: Name | None = None
     mobile: Mobile | None = None
-
-    @field_validator("type", mode="before")
-    @classmethod
-    def normalize_type(cls, value: object) -> object:
-        return normalize_text(value)
 
     @model_validator(mode="after")
     def check_referrer(self):
@@ -42,27 +34,17 @@ class ReferredBy(BaseModel):
 class CandidateIntake(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    job_id: str = Field(pattern=r"^[Yy][Gg][Jj]\d{7,}$")
+    job_id: JobId
     name: Name
     father_name: Name | None = None
     mobile: Mobile
     email: Email
     date_of_birth: BirthDate
-    gender: Literal["Male", "Female", "Other"]
+    gender: CandidateGender
     experience: RequiredText
     qualification: RequiredText
     referred_by: ReferredBy
     notes: OptionalText = None
-
-    @field_validator("gender", mode="before")
-    @classmethod
-    def normalize_gender(cls, value: object) -> object:
-        return normalize_text(value)
-
-    @field_validator("job_id", mode="before")
-    @classmethod
-    def normalize_job_id(cls, value: object) -> str:
-        return str(value).strip().upper()
 
 
 class CandidateDetails(BaseModel):
@@ -76,18 +58,13 @@ class CandidateDetails(BaseModel):
     aadhar_number: AadharNumber | None = None
     address: OptionalText = None
     current_location: OptionalText = None
-    marital_status: Literal["Single", "Married", "Other"] | None = None
+    marital_status: MaritalStatus | None = None
     emergency_name: Name | None = None
     emergency_mobile: Mobile | None = None
     overseas_experience: OptionalText = None
     languages: OptionalText = None
     expected_salary: OptionalText = None
     available_from: SheetDate = None
-
-    @field_validator("marital_status", mode="before")
-    @classmethod
-    def normalize_marital_status(cls, value: object) -> object:
-        return normalize_text(value)
 
 
 class AssignCounsellor(BaseModel):
@@ -113,13 +90,8 @@ class StageChange(BaseModel):
 class DocumentReview(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["Verified", "Rejected"]
+    status: ReviewStatus
     reason: OptionalText = None
-
-    @field_validator("status", mode="before")
-    @classmethod
-    def normalize_status(cls, value: object) -> object:
-        return normalize_text(value)
 
     @model_validator(mode="after")
     def check_reason(self):
