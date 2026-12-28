@@ -12,6 +12,16 @@ interface Props {
 type Values = Omit<CandidateIntakeInput, "referred_by">;
 type ReferrerType = CandidateIntakeInput["referred_by"]["type"];
 
+const socialMediaOptions = [
+  "Instagram",
+  "Facebook",
+  "LinkedIn",
+  "YouTube",
+  "WhatsApp",
+  "Telegram",
+  "Other",
+];
+
 const inputClass = "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-100";
 
 function localDate(offsetYears: number): string {
@@ -24,6 +34,7 @@ export default function CandidateIntakeDialog({ profile, onClose, onCreated }: P
   const [values, setValues] = useState<Values>({
     job_id: "",
     name: "",
+    father_name: "",
     mobile: "",
     email: "",
     date_of_birth: "",
@@ -36,6 +47,8 @@ export default function CandidateIntakeDialog({ profile, onClose, onCreated }: P
   const [referrerEmpId, setReferrerEmpId] = useState("");
   const [referrerName, setReferrerName] = useState("");
   const [referrerMobile, setReferrerMobile] = useState("");
+  const [socialPlatform, setSocialPlatform] = useState("Instagram");
+  const [socialOther, setSocialOther] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobsError, setJobsError] = useState("");
   const [jobLoadAttempt, setJobLoadAttempt] = useState(0);
@@ -97,13 +110,17 @@ export default function CandidateIntakeDialog({ profile, onClose, onCreated }: P
     if (referrerType === "Employee" || referrerType === "Counsellor") {
       referredBy.emp_id = referrerEmpId.trim().toUpperCase();
     } else if (referrerType === "Candidate") {
+      if (referrerName.trim()) referredBy.name = referrerName.trim();
       referredBy.mobile = referrerMobile.trim();
     } else if (referrerType === "External") {
       referredBy.name = referrerName.trim();
       referredBy.mobile = referrerMobile.trim();
+    } else if (referrerType === "Social Media") {
+      referredBy.name = socialPlatform === "Other" ? socialOther.trim() : socialPlatform;
     }
     const payload: CandidateIntakeInput = {
       ...values,
+      father_name: values.father_name?.trim() || undefined,
       notes: values.notes?.trim() || undefined,
       referred_by: referredBy,
     };
@@ -138,18 +155,20 @@ export default function CandidateIntakeDialog({ profile, onClose, onCreated }: P
                   {!loading && !jobsError && jobs.length === 0 && <span className="mt-1 block text-[10px] font-normal text-amber-800">Create or reopen a job listing before adding a candidate.</span>}
                 </label>
                 <label className="block text-xs font-semibold text-slate-600">Candidate name <span className="text-rose-600">*</span><input className={inputClass} autoComplete="name" maxLength={100} required value={values.name} onChange={(event) => update("name", event.target.value)} /></label>
+                <label className="block text-xs font-semibold text-slate-600">Father name<input className={inputClass} maxLength={100} value={values.father_name ?? ""} onChange={(event) => update("father_name", event.target.value)} /></label>
                 <label className="block text-xs font-semibold text-slate-600">Mobile number <span className="text-rose-600">*</span><input className={inputClass} type="tel" autoComplete="tel" maxLength={20} required value={values.mobile} onChange={(event) => update("mobile", event.target.value)} /></label>
                 <label className="block text-xs font-semibold text-slate-600">Email <span className="text-rose-600">*</span><input className={inputClass} type="email" autoComplete="email" maxLength={254} required value={values.email} onChange={(event) => update("email", event.target.value)} /></label>
                 <label className="block text-xs font-semibold text-slate-600">Date of birth <span className="text-rose-600">*</span><input className={inputClass} type="date" min={localDate(-70)} max={localDate(-18)} required value={values.date_of_birth} onChange={(event) => update("date_of_birth", event.target.value)} /></label>
                 <label className="block text-xs font-semibold text-slate-600">Gender <span className="text-rose-600">*</span><select className={inputClass} value={values.gender} onChange={(event) => update("gender", event.target.value as Values["gender"])}><option>Male</option><option>Female</option><option>Other</option></select></label>
                 <label className="block text-xs font-semibold text-slate-600">Experience <span className="text-rose-600">*</span><input className={inputClass} maxLength={150} required value={values.experience} onChange={(event) => update("experience", event.target.value)} /></label>
                 <label className="block text-xs font-semibold text-slate-600">Qualification <span className="text-rose-600">*</span><input className={inputClass} maxLength={150} required value={values.qualification} onChange={(event) => update("qualification", event.target.value)} /></label>
-                <label className="block text-xs font-semibold text-slate-600">Referred by <span className="text-rose-600">*</span><select className={inputClass} value={referrerType} onChange={(event) => { setReferrerType(event.target.value as ReferrerType); setReferrerEmpId(""); setReferrerMobile(""); setReferrerName(""); }}><option>Direct</option><option>Employee</option><option>Counsellor</option><option>Candidate</option><option>External</option></select></label>
+                <label className="block text-xs font-semibold text-slate-600">Referred by <span className="text-rose-600">*</span><select className={inputClass} value={referrerType} onChange={(event) => { setReferrerType(event.target.value as ReferrerType); setReferrerEmpId(""); setReferrerMobile(""); setReferrerName(""); setSocialPlatform("Instagram"); setSocialOther(""); }}><option>Direct</option><option>Employee</option><option>Counsellor</option><option>Candidate</option><option>External</option><option>Social Media</option></select></label>
                 {(referrerType === "Employee" || referrerType === "Counsellor") && (profile.role === "admin" ?
                   <label className="block text-xs font-semibold text-slate-600">Team member <span className="text-rose-600">*</span><select className={inputClass} required value={referrerEmpId} onChange={(event) => setReferrerEmpId(event.target.value)}><option value="">Select an active {referrerType.toLowerCase()}</option>{staff.map((member) => <option key={member.id} value={member.emp_id}>{member.name} · {member.emp_id}</option>)}</select></label> :
                   <label className="block text-xs font-semibold text-slate-600">Referrer employee ID <span className="text-rose-600">*</span><input className={inputClass} maxLength={12} required value={referrerEmpId} onChange={(event) => setReferrerEmpId(event.target.value)} /></label>)}
-                {referrerType === "Candidate" && <label className="block text-xs font-semibold text-slate-600">Referring candidate mobile <span className="text-rose-600">*</span><input className={inputClass} type="tel" maxLength={20} required value={referrerMobile} onChange={(event) => setReferrerMobile(event.target.value)} /></label>}
+                {referrerType === "Candidate" && <><label className="block text-xs font-semibold text-slate-600">Referring candidate name<input className={inputClass} maxLength={100} value={referrerName} onChange={(event) => setReferrerName(event.target.value)} /></label><label className="block text-xs font-semibold text-slate-600">Referring candidate mobile <span className="text-rose-600">*</span><input className={inputClass} type="tel" maxLength={20} required value={referrerMobile} onChange={(event) => setReferrerMobile(event.target.value)} /></label></>}
                 {referrerType === "External" && <><label className="block text-xs font-semibold text-slate-600">Referrer name <span className="text-rose-600">*</span><input className={inputClass} maxLength={100} required value={referrerName} onChange={(event) => setReferrerName(event.target.value)} /></label><label className="block text-xs font-semibold text-slate-600">Referrer mobile <span className="text-rose-600">*</span><input className={inputClass} type="tel" maxLength={20} required value={referrerMobile} onChange={(event) => setReferrerMobile(event.target.value)} /></label></>}
+                {referrerType === "Social Media" && <><label className="block text-xs font-semibold text-slate-600">Social media page <span className="text-rose-600">*</span><select className={inputClass} value={socialPlatform} onChange={(event) => setSocialPlatform(event.target.value)}>{socialMediaOptions.map((item) => <option key={item}>{item}</option>)}</select></label>{socialPlatform === "Other" && <label className="block text-xs font-semibold text-slate-600">Platform / page name <span className="text-rose-600">*</span><input className={inputClass} maxLength={100} required value={socialOther} onChange={(event) => setSocialOther(event.target.value)} /></label>}</>}
                 <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Intake notes<textarea className={`${inputClass} min-h-20 resize-y`} maxLength={500} value={values.notes ?? ""} onChange={(event) => update("notes", event.target.value)} /></label>
               </div>
               {error && <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}</p>}

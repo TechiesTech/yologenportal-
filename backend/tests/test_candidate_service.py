@@ -19,6 +19,7 @@ for key, value in {
     os.environ.setdefault(key, value)
 
 from fastapi import HTTPException
+from bson import ObjectId
 from openpyxl import load_workbook
 from pydantic import ValidationError
 
@@ -269,6 +270,49 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(candidate["created_by"]["id"], "employee-1")
         self.assertEqual(candidate["referred_by"]["type"], "Direct")
 
+    async def test_creation_accepts_object_id_on_user(self):
+        object_id = ObjectId()
+        counsellor = {**self.counsellor, "_id": object_id}
+
+        result = await self.service.create(self.intake, counsellor)
+
+        self.assertRegex(result["application_id"], r"^YGA\d{7}$")
+        candidate = self.candidates.documents[0]
+        self.assertEqual(candidate["created_by"]["id"], object_id)
+        self.assertEqual(candidate["assigned_to"]["id"], object_id)
+
+    async def test_social_media_referral_and_father_name_are_saved(self):
+        values = self.intake.model_dump()
+        values["father_name"] = "robert_doe"
+        values["referred_by"] = {"type": "Social Media", "name": "instagram"}
+
+        result = await self.service.create(
+            CandidateIntake(**values), self.employee)
+
+        self.assertRegex(result["application_id"], r"^YGA\d{7}$")
+        candidate = self.candidates.documents[0]
+        self.assertEqual(candidate["father_name"], "Robert Doe")
+        self.assertEqual(candidate["referred_by"]["type"], "Social Media")
+        self.assertEqual(candidate["referred_by"]["name"], "Instagram")
+
+    async def test_indian_passport_pan_and_aadhar_validations(self):
+        details = CandidateDetails(
+            consent=True,
+            passport_number="n1234567",
+            pan_number="abcde1234f",
+            aadhar_number="2345 6789 0123",
+        )
+        self.assertEqual(details.passport_number, "N1234567")
+        self.assertEqual(details.pan_number, "ABCDE1234F")
+        self.assertEqual(details.aadhar_number, "234567890123")
+
+        with self.assertRaises(ValidationError):
+            CandidateDetails(passport_number="AB123456")
+        with self.assertRaises(ValidationError):
+            CandidateDetails(pan_number="ABC1234F")
+        with self.assertRaises(ValidationError):
+            CandidateDetails(aadhar_number="123456789012")
+
     async def test_employee_list_is_scoped_and_uses_minimal_projection(self):
         await self.service.list_candidates(
             {}, 1, 20, self.employee)
@@ -278,6 +322,13 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
             {"$and": [{"created_by.id": "employee-1"}]})
         self.assertEqual(self.candidates.last_projection["mobile"], 1)
         self.assertNotIn("email", self.candidates.last_projection)
+
+    async def test_admin_list_projects_all_candidate_columns(self):
+        await self.service.list_candidates({}, 1, 20, self.admin)
+
+        self.assertEqual(
+            self.candidates.last_projection,
+            {"_id": 0, "created_by.id": 0, "assigned_to.id": 0})
 
     async def test_country_and_search_filters_are_scoped(self):
         self.candidates.job_id_values = ["YGJ2601001"]
@@ -378,7 +429,7 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
         await self.service.update_details(
             application_id,
             CandidateDetails(
-                consent=True, passport_number="ab123456",
+                consent=True, passport_number="n1234567",
                 passport_expiry=date.today() + timedelta(days=365)),
             self.counsellor)
 

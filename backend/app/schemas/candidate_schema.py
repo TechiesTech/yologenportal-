@@ -5,7 +5,7 @@ from pydantic import (
 
 from app.validations.auth_validation import Email, Mobile, Name
 from app.validations.candidate_validation import (
-    BirthDate, EmpId, PassportNumber, Stage)
+    AadharNumber, BirthDate, EmpId, PanNumber, PassportNumber, Stage)
 from app.validations.job_validation import (
     OptionalText, RequiredText, SheetDate)
 from app.validations.text_validation import normalize_text
@@ -14,7 +14,9 @@ from app.validations.text_validation import normalize_text
 class ReferredBy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    type: Literal["Employee", "Counsellor", "Candidate", "External", "Direct"]
+    type: Literal[
+        "Employee", "Counsellor", "Candidate", "External",
+        "Social Media", "Direct"]
     emp_id: EmpId | None = None
     name: Name | None = None
     mobile: Mobile | None = None
@@ -32,6 +34,8 @@ class ReferredBy(BaseModel):
             raise ValueError("Enter the referring candidate's mobile")
         if self.type == "External" and not (self.name and self.mobile):
             raise ValueError("Enter the referrer's name and mobile")
+        if self.type == "Social Media" and not self.name:
+            raise ValueError("Select or enter the social media platform")
         return self
 
 
@@ -40,6 +44,7 @@ class CandidateIntake(BaseModel):
 
     job_id: str = Field(pattern=r"^[Yy][Gg][Jj]\d{7,}$")
     name: Name
+    father_name: Name | None = None
     mobile: Mobile
     email: Email
     date_of_birth: BirthDate
@@ -64,8 +69,11 @@ class CandidateDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     consent: Literal[True] | None = None
+    father_name: Name | None = None
     passport_number: PassportNumber | None = None
     passport_expiry: SheetDate = None
+    pan_number: PanNumber | None = None
+    aadhar_number: AadharNumber | None = None
     address: OptionalText = None
     current_location: OptionalText = None
     marital_status: Literal["Single", "Married", "Other"] | None = None
@@ -75,7 +83,6 @@ class CandidateDetails(BaseModel):
     languages: OptionalText = None
     expected_salary: OptionalText = None
     available_from: SheetDate = None
-    call_notes: OptionalText = None
 
     @field_validator("marital_status", mode="before")
     @classmethod

@@ -28,9 +28,16 @@ EMPLOYEE_VIEW = {
 REQUIRED_DOCS = (
     "passport_front", "passport_back", "photo", "resume", "education")
 CLOSED = ["Joined", "Rejected", "Withdrawn"]
+EMPLOYEE_FIELDS = (
+    "application_id", "name", "mobile", "job_id", "job_name", "stage")
 FIELDS = (
-    "application_id", "name", "mobile", "job_id", "job_name", "stage",
-    "interview_date", "follow_up_date", "passport_expiry")
+    *EMPLOYEE_FIELDS,
+    "father_name", "email", "date_of_birth", "gender", "experience",
+    "qualification", "interview_date", "follow_up_date", "passport_number",
+    "passport_expiry", "pan_number", "aadhar_number", "current_location",
+    "address", "marital_status",
+    "emergency_name", "emergency_mobile", "overseas_experience", "languages",
+    "expected_salary", "available_from", "notes", "created_at")
 
 
 class CandidateService:
@@ -100,6 +107,8 @@ class CandidateService:
                         raise HTTPException(409, "Referrer could not be saved")
             result.update(
                 referrer_id=referrer["referrer_id"], name=referrer["name"])
+        elif data.type == "Social Media":
+            result.update(name=data.name)
         return result
 
     async def build_query(self, filters: dict, user: dict):
@@ -156,9 +165,11 @@ class CandidateService:
     async def list_candidates(
             self, filters: dict, page: int, limit: int, user: dict):
         query = await self.build_query(filters, user)
-        fields = FIELDS[:6] if user["role"] == "employee" else FIELDS
-        view = {"_id": 0, "assigned_to.name": 1,
-                **{field: 1 for field in fields}}
+        if user["role"] == "employee":
+            view = {"_id": 0, "assigned_to.name": 1,
+                    **{field: 1 for field in EMPLOYEE_FIELDS}}
+        else:
+            view = dict(ADMIN_VIEW)
         result = await self.candidates.list(
             query, view, (page - 1) * limit, limit)
         total = result["total"][0]["count"] if result["total"] else 0

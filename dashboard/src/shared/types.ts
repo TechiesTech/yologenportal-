@@ -6,6 +6,8 @@ export type PortalPage = "overview" | "jobs" | "candidates" | "employees";
 export type CandidateDocumentType =
   | "passport_front"
   | "passport_back"
+  | "pan_card"
+  | "aadhar_card"
   | "photo"
   | "resume"
   | "education"
@@ -80,7 +82,7 @@ export interface Employee {
 }
 
 export interface CandidateReferrer {
-  type: "Employee" | "Counsellor" | "Candidate" | "External" | "Direct";
+  type: "Employee" | "Counsellor" | "Candidate" | "External" | "Social Media" | "Direct";
   referrer_id?: string;
   name?: string;
   referred_at?: string;
@@ -100,6 +102,7 @@ export interface Candidate {
   job_id: string;
   job_name: string;
   name: string;
+  father_name?: string;
   mobile?: string;
   email?: string;
   date_of_birth?: string;
@@ -117,6 +120,8 @@ export interface Candidate {
   consent_at?: string;
   passport_number?: string;
   passport_expiry?: string;
+  pan_number?: string;
+  aadhar_number?: string;
   address?: string;
   current_location?: string;
   marital_status?: "Single" | "Married" | "Other";
@@ -126,7 +131,6 @@ export interface Candidate {
   languages?: string;
   expected_salary?: string;
   available_from?: string;
-  call_notes?: string;
   interview_date?: string;
   follow_up_date?: string;
 }
@@ -185,6 +189,7 @@ export interface CandidateFilterOptions {
 export interface CandidateIntakeInput {
   job_id: string;
   name: string;
+  father_name?: string;
   mobile: string;
   email: string;
   date_of_birth: string;
@@ -202,8 +207,11 @@ export interface CandidateIntakeInput {
 
 export interface CandidateDetailsInput {
   consent?: true;
+  father_name?: string | null;
   passport_number?: string | null;
   passport_expiry?: string | null;
+  pan_number?: string | null;
+  aadhar_number?: string | null;
   address?: string | null;
   current_location?: string | null;
   marital_status?: "Single" | "Married" | "Other" | null;
@@ -213,7 +221,6 @@ export interface CandidateDetailsInput {
   languages?: string | null;
   expected_salary?: string | null;
   available_from?: string | null;
-  call_notes?: string | null;
 }
 
 export interface CandidateStageInput {

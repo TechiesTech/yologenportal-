@@ -64,6 +64,19 @@ function formatDate(value?: string): string {
   return Number.isNaN(date.valueOf()) ? value : date.toLocaleDateString();
 }
 
+function formatDocuments(documents?: Candidate["documents"]): string {
+  const entries = Object.entries(documents ?? {});
+  if (entries.length === 0) return "—";
+  const verified = entries.filter(([, doc]) => doc?.status === "Verified").length;
+  return `${verified}/${entries.length} verified`;
+}
+
+function formatHistory(history?: Candidate["history"]): string {
+  if (!history?.length) return "—";
+  const latest = history[history.length - 1];
+  return `${latest.action} (${history.length})`;
+}
+
 export default function CandidatesPanel({ profile, notify }: Props) {
   const isAdmin = profile.role === "admin";
   const canViewSensitiveFilters = profile.role !== "employee";
@@ -191,13 +204,13 @@ export default function CandidatesPanel({ profile, notify }: Props) {
     key: "follow_up_due" | "passport_expiring" | "unassigned" | "needs_reassign";
     label: string;
   }> = [
-    { key: "follow_up_due", label: "Follow-up due" },
-    { key: "passport_expiring", label: "Passport expiring" },
-    ...(isAdmin ? [
-      { key: "unassigned" as const, label: "Unassigned" },
-      { key: "needs_reassign" as const, label: "Needs reassignment" },
-    ] : []),
-  ];
+      { key: "follow_up_due", label: "Follow-up due" },
+      { key: "passport_expiring", label: "Passport expiring" },
+      ...(isAdmin ? [
+        { key: "unassigned" as const, label: "Unassigned" },
+        { key: "needs_reassign" as const, label: "Needs reassignment" },
+      ] : []),
+    ];
   const filtersActive = Object.entries(filters).some(([key, value]) =>
     !["page", "limit"].includes(key) && value !== "" && value !== false && value !== undefined);
   const advancedFilterCount = [
@@ -212,6 +225,21 @@ export default function CandidatesPanel({ profile, notify }: Props) {
     filters.unassigned,
     filters.needs_reassign,
   ].filter((value) => value !== "" && value !== undefined && value !== false).length;
+
+  const tableHeadings = canViewSensitiveFilters ? [
+    "S.NO", "APPLICATION ID", "CANDIDATE NAME", "FATHER NAME",
+    "MOBILE", "EMAIL", "DATE OF BIRTH", "GENDER", "JOB ID", "JOB TITLE", "STAGE",
+    "COUNSELLOR", "COUNSELLOR ID", "INTERVIEW DATE", "FOLLOW-UP DATE",
+    "EXPERIENCE", "QUALIFICATION", "PASSPORT NUMBER", "PASSPORT EXPIRY", "PAN NUMBER", "AADHAAR NUMBER",
+    "CURRENT LOCATION", "ADDRESS", "MARITAL STATUS", "OVERSEAS EXPERIENCE",
+    "LANGUAGES", "EXPECTED SALARY", "AVAILABLE FROM", "EMERGENCY CONTACT",
+    "EMERGENCY MOBILE", "REFERRAL TYPE", "REFERRED BY", "REFERRER ID",
+    "REFERRED AT", "ADDED BY", "ADDED BY ID", "ADDED ON", "CONSENT AT",
+    "DOCUMENTS", "HISTORY", "INTAKE NOTES", "ACTIONS",
+  ] : [
+    "S.NO", "APPLICATION ID", "CANDIDATE NAME",
+    "MOBILE", "JOB ID", "JOB TITLE", "STAGE", "COUNSELLOR", "ACTIONS",
+  ];
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -287,18 +315,74 @@ export default function CandidatesPanel({ profile, notify }: Props) {
 
       {error && <div role="alert" className="m-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}<button className="font-semibold underline" onClick={() => void load()}>Try again</button></div>}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[850px] border-collapse text-left">
-          <thead className="bg-slate-50"><tr>{["APPLICATION", "CANDIDATE", "OPPORTUNITY", "STAGE", ...(canViewSensitiveFilters ? ["DATES", "COUNSELLOR"] : [])].map((heading) => <th key={heading} className="border-b border-slate-100 px-4 py-3 text-[9px] font-bold tracking-wider text-slate-400 first:pl-5">{heading}</th>)}</tr></thead>
+        <table className={`w-full border-collapse text-left ${canViewSensitiveFilters ? "min-w-[3800px]" : "min-w-[980px]"}`}>
+          <thead className="bg-slate-50">
+            <tr>
+              {tableHeadings.map((heading) => (
+                <th
+                  key={heading}
+                  className={`whitespace-nowrap border-b border-slate-100 px-3 py-3 text-[10px] font-extrabold tracking-wider text-slate-600 first:pl-5 ${heading === "ACTIONS" ? "text-right pr-5" : ""}`}
+                >
+                  {heading}
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
-            {loading ? <tr><td colSpan={canViewSensitiveFilters ? 6 : 4} className="h-36 text-center text-xs text-slate-500"><LoaderCircle className="mr-2 inline animate-spin" size={17} />Loading candidates…</td></tr> :
-              items.length === 0 ? <tr><td colSpan={canViewSensitiveFilters ? 6 : 4} className="h-36 text-center text-xs text-slate-500">{filtersActive ? "No candidates match these filters." : "No candidates yet. Add a candidate to begin your pipeline."}</td></tr> :
-                items.map((candidate) => <tr key={candidate.application_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
-                  <td className="px-4 py-3.5 pl-5"><button className="text-xs font-semibold text-purple-700 hover:underline" onClick={() => setSelectedId(candidate.application_id)}>{candidate.application_id}</button></td>
-                  <td className="px-4 py-3.5"><button className="text-left" onClick={() => setSelectedId(candidate.application_id)}><strong className="block text-xs font-semibold text-slate-800 hover:text-purple-700">{candidate.name}</strong><small className="mt-1 block text-[10px] text-slate-500">{candidate.mobile ?? "Contact details protected"}</small></button></td>
-                  <td className="px-4 py-3.5"><strong className="block max-w-56 truncate text-xs font-medium text-slate-700">{candidate.job_name}</strong><small className="mt-1 block text-[10px] text-slate-500">{candidate.job_id}</small></td>
-                  <td className="px-4 py-3.5"><span className={`rounded-md px-2 py-1.5 text-[10px] font-semibold ${stageColor[candidate.stage] ?? "bg-slate-100 text-slate-600"}`}>{candidate.stage}</span></td>
-                  {canViewSensitiveFilters && <><td className="px-4 py-3.5"><span className="block text-[10px] text-slate-600">Interview: {formatDate(candidate.interview_date)}</span><span className="mt-1 block text-[10px] text-slate-500">Follow-up: {formatDate(candidate.follow_up_date)}</span></td><td className="px-4 py-3.5 text-xs text-slate-600">{candidate.assigned_to?.name ?? "Unassigned"}</td></>}
-                </tr>)}
+            {loading ? <tr><td colSpan={tableHeadings.length} className="h-36 text-center text-xs text-slate-500"><LoaderCircle className="mr-2 inline animate-spin" size={17} />Loading candidates…</td></tr> :
+              items.length === 0 ? <tr><td colSpan={tableHeadings.length} className="h-36 text-center text-xs text-slate-500">{filtersActive ? "No candidates match these filters." : "No candidates yet. Add a candidate to begin your pipeline."}</td></tr> :
+                items.map((candidate, index) => (
+                  <tr key={candidate.application_id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
+                    <td className="whitespace-nowrap px-3 py-3.5 pl-5 text-[10px] text-slate-500">{(page - 1) * pageSize + index + 1}</td>
+                    <td className="whitespace-nowrap px-3 py-3.5"><button className="text-xs font-semibold text-purple-700 hover:underline" onClick={() => setSelectedId(candidate.application_id)}>{candidate.application_id}</button></td>
+                    <td className="max-w-44 truncate px-3 py-3.5" title={candidate.name}><button className="text-left text-xs font-semibold text-slate-800 hover:text-purple-700" onClick={() => setSelectedId(candidate.application_id)}>{candidate.name}</button></td>
+                    {canViewSensitiveFilters && <td className="max-w-40 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.father_name || ""}>{candidate.father_name || "—"}</td>}
+                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.mobile || "—"}</td>
+                    {canViewSensitiveFilters && <>
+                      <td className="max-w-48 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.email || ""}>{candidate.email || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.date_of_birth)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.gender || "—"}</td>
+                    </>}
+                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.job_id}</td>
+                    <td className="max-w-48 truncate px-3 py-3.5 text-xs font-medium text-slate-700" title={candidate.job_name}>{candidate.job_name}</td>
+                    <td className="whitespace-nowrap px-3 py-3.5"><span className={`rounded-md px-2 py-1.5 text-[10px] font-semibold ${stageColor[candidate.stage] ?? "bg-slate-100 text-slate-600"}`}>{candidate.stage}</span></td>
+                    <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.assigned_to?.name ?? "Unassigned"}</td>
+                    {canViewSensitiveFilters && <>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.assigned_to?.emp_id || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.interview_date)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.follow_up_date)}</td>
+                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.experience || ""}>{candidate.experience || "—"}</td>
+                      <td className="max-w-40 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.qualification || ""}>{candidate.qualification || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs uppercase text-slate-600">{candidate.passport_number?.toUpperCase() || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.passport_expiry)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs uppercase text-slate-600">{candidate.pan_number?.toUpperCase() || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.aadhar_number || "—"}</td>
+                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.current_location || ""}>{candidate.current_location || "—"}</td>
+                      <td className="max-w-48 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.address || ""}>{candidate.address || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.marital_status || "—"}</td>
+                      <td className="max-w-40 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.overseas_experience || ""}>{candidate.overseas_experience || "—"}</td>
+                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.languages || ""}>{candidate.languages || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.expected_salary || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.available_from)}</td>
+                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.emergency_name || ""}>{candidate.emergency_name || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.emergency_mobile || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.referred_by?.type || "—"}</td>
+                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.referred_by?.name || ""}>{candidate.referred_by?.name || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.referred_by?.referrer_id || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.referred_by?.referred_at)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.created_by?.name || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{candidate.created_by?.emp_id || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.created_at)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDate(candidate.consent_at)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">{formatDocuments(candidate.documents)}</td>
+                      <td className="max-w-44 truncate px-3 py-3.5 text-xs text-slate-600" title={formatHistory(candidate.history)}>{formatHistory(candidate.history)}</td>
+                      <td className="max-w-48 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.notes || ""}>{candidate.notes || "—"}</td>
+                    </>}
+                    <td className="whitespace-nowrap px-3 py-3.5 pr-5 text-right">
+                      <button className="rounded-md border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600 hover:border-purple-200 hover:text-purple-700" onClick={() => setSelectedId(candidate.application_id)}>View</button>
+                    </td>
+                  </tr>
+                ))}
           </tbody>
         </table>
       </div>

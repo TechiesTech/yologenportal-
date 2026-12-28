@@ -8,6 +8,7 @@ class Candidate(BaseModel):
     job_id: str
     job_name: str
     name: str
+    father_name: str | None = None
     mobile: str
     email: str
     date_of_birth: str
@@ -17,8 +18,8 @@ class Candidate(BaseModel):
     referred_by: dict[str, object]
     notes: str | None = None
     stage: str = "New"
-    created_by: dict[str, str | None]
-    assigned_to: dict[str, str] | None = None
+    created_by: dict[str, object]
+    assigned_to: dict[str, object] | None = None
     documents: dict[str, dict[str, object]] = Field(default_factory=dict)
     history: list[dict[str, object]] = Field(default_factory=list)
     created_at: datetime
