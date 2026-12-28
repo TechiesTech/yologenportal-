@@ -22,6 +22,77 @@ class JobService:
         self.counters = counters
 
     @staticmethod
+    def _read_upload_rows(content: bytes):
+        try:
+            return list(islice(
+                load_workbook(BytesIO(content), read_only=True,
+                              data_only=True).active.iter_rows(
+                    values_only=True), 5002))
+        except Exception as error:
+            raise HTTPException(400, "Not a valid Excel file") from error
+
+    @staticmethod
+    def _sheet_values(headers, row):
+        values = {JOB_COLUMNS[header]: cell
+                  for header, cell in zip(headers, row)
+                  if header in JOB_COLUMNS and cell not in (None, "")}
+        job_id = str(values.pop("job_id", "")).strip().upper() or None
+        return job_id, values
+
+    @staticmethod
+    def _validation_errors(row_number, error):
+        column_names = {value: key for key, value in JOB_COLUMNS.items()}
+        return [
+            {
+                "row": row_number,
+                "error": (
+                    f"{column_names.get(str(item['loc'][0]), str(item['loc'][0]))}: "
+                    f"{item['msg']}" if item["loc"] else item["msg"]),
+            }
+            for item in error.errors()
+        ]
+
+    async def preview_upload(self, content: bytes):
+        rows = await run_in_threadpool(self._read_upload_rows, content)
+        headers = [str(header).strip() if header else ""
+                   for header in rows[0]] if rows else []
+        missing = [column for column in REQUIRED_COLUMNS
+                   if column not in headers]
+        if len(rows) > 5001:
+            raise HTTPException(400, "Maximum 5000 rows")
+
+        data_rows = [
+            (number, row) for number, row in enumerate(rows[1:], start=2)
+            if not all(cell is None for cell in row)
+        ]
+        preview = []
+        errors = []
+        for number, row in data_rows:
+            job_id, values = self._sheet_values(headers, row)
+            if len(preview) < 5:
+                preview.append({
+                    "row": number,
+                    "job_id": job_id,
+                    "name": str(values.get("name", "")),
+                    "country": str(values.get("country", "")),
+                    "status": str(values.get("status", "")),
+                })
+            if not missing:
+                try:
+                    JobInput(**values)
+                except ValidationError as error:
+                    errors.extend(self._validation_errors(number, error))
+
+        return {
+            "headers": headers,
+            "missing_columns": missing,
+            "total_rows": len(data_rows),
+            "preview": preview,
+            "errors": errors[:100],
+            "error_count": len(errors),
+        }
+
+    @staticmethod
     def style_job_sheet(sheet):
         header_fill = PatternFill(
             fill_type="solid", fgColor="FF8200F5")
@@ -161,13 +232,7 @@ class JobService:
         return await self.jobs.list_sourcing_partners()
 
     async def upload(self, content: bytes, user: dict):
-        try:
-            rows = await run_in_threadpool(lambda: list(islice(
-                load_workbook(BytesIO(content), read_only=True,
-                              data_only=True).active.iter_rows(
-                    values_only=True), 5002)))
-        except Exception:
-            raise HTTPException(400, "Not a valid Excel file")
+        rows = await run_in_threadpool(self._read_upload_rows, content)
 
         headers = [str(h).strip() if h else "" for h in rows[0]] if rows else []
         missing = [c for c in REQUIRED_COLUMNS if c not in headers]
@@ -180,18 +245,14 @@ class JobService:
         for number, row in enumerate(rows[1:], start=2):
             if all(cell is None for cell in row):
                 continue
-            values = {JOB_COLUMNS[h]: cell for h, cell in zip(headers, row)
-                      if h in JOB_COLUMNS and cell not in (None, "")}
-            job_id = str(values.pop("job_id", "")).strip().upper() or None
+            job_id, values = self._sheet_values(headers, row)
             try:
                 result = await self.save(
                     JobInput(**values), user, job_id, source="sheet")
                 report[result["action"]] += 1
             except ValidationError as error:
-                first = error.errors()[0]
-                field = ".".join(map(str, first["loc"]))
-                report["errors"].append(
-                    {"row": number, "error": f"{field}: {first['msg']}"})
+                report["errors"].extend(
+                    self._validation_errors(number, error))
             except HTTPException as error:
                 report["errors"].append({"row": number, "error": error.detail})
         return report
@@ -204,7 +265,7 @@ class JobService:
             for field in ("date_added", "deadline"):
                 if job.get(field):
                     job[field] = job[field].date()
-            sheet.append([job.get(f) for f in JOB_COLUMNS.values()])
+            sheet.append([job.get(field) for field in JOB_COLUMNS.values()])
             for cell in sheet[sheet.max_row]:
                 if cell.data_type == "f":
                     cell.data_type = "s"  # never run text as a formula

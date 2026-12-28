@@ -46,10 +46,19 @@ class UserRepository:
         ])
         return (await cursor.to_list(length=1))[0]
 
-    async def list_staff(self, status: str, skip: int, limit: int):
+    async def staff_counts(self):
         cursor = await self.users.aggregate([
-            {"$match": {"role": {"$in": list(STAFF_ROLES)},
-                        "status": status}},
+            {"$match": {"role": {"$in": list(STAFF_ROLES)}}},
+            {"$group": {
+                "_id": {"role": "$role", "status": "$status"},
+                "count": {"$sum": 1},
+            }},
+        ])
+        return await cursor.to_list(length=None)
+
+    async def list_staff(self, query: dict, skip: int, limit: int):
+        cursor = await self.users.aggregate([
+            {"$match": {"role": {"$in": list(STAFF_ROLES)}, **query}},
             {"$sort": {"created_at": -1, "_id": -1}},
             {"$facet": {
                 "items": [

@@ -19,8 +19,8 @@ from fastapi import HTTPException
 from openpyxl import Workbook, load_workbook
 from pymongo.errors import DuplicateKeyError
 
-from app.schemas.job_schema import JobInput
 from app.config.job_columns import JOB_COLUMNS
+from app.schemas.job_schema import JobInput
 from app.services.job_service import JobService
 
 
@@ -214,6 +214,7 @@ class JobServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(sheet["A1"].value, "Job ID")
         headers = [cell.value for cell in sheet[1]]
+        self.assertNotIn("S.No", headers)
         self.assertNotIn("Client", headers)
         self.assertIn("Sourcing Partner", headers)
         self.assertTrue(sheet["A1"].font.bold)
@@ -232,6 +233,21 @@ class JobServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(sheet["A1"].font.bold)
         self.assertEqual(sheet["A1"].fill.fgColor.rgb, "FF8200F5")
         self.assertEqual(sheet.freeze_panes, "A2")
+
+    async def test_job_download_omits_serial_number_and_keeps_job_ids(self):
+        jobs = FakeJobs([
+            {"job_id": "YGJ2601001"},
+            {"job_id": "YGJ2601002"},
+        ])
+        service = JobService(jobs, FakeCounters())
+
+        content = await service.download()
+        sheet = load_workbook(BytesIO(content)).active
+
+        self.assertEqual(sheet["A1"].value, "Job ID")
+        self.assertNotIn("S.No", [cell.value for cell in sheet[1]])
+        self.assertEqual(sheet["A2"].value, "YGJ2601001")
+        self.assertEqual(sheet["A3"].value, "YGJ2601002")
 
     async def test_job_input_uses_sourcing_partner_as_client(self):
         data = JobInput(**{
@@ -270,8 +286,9 @@ class JobServiceTests(unittest.IsolatedAsyncioTestCase):
         service = JobService(jobs, FakeCounters())
         workbook = Workbook()
         sheet = workbook.active
-        sheet.append(list(JOB_COLUMNS))
+        sheet.append(["S.No", *JOB_COLUMNS])
         values = {
+            "S.No": 42,
             "Job Category": "health_care",
             "Job Name": "seniorNurse",
             "Status": "open",
@@ -284,7 +301,7 @@ class JobServiceTests(unittest.IsolatedAsyncioTestCase):
             "Experience": "three_years",
             "Qualification": "bachelor's_degree",
         }
-        sheet.append([values.get(header) for header in JOB_COLUMNS])
+        sheet.append([values.get(header) for header in ["S.No", *JOB_COLUMNS]])
         output = BytesIO()
         workbook.save(output)
 
@@ -298,6 +315,63 @@ class JobServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(job["currency"], "AED")
         self.assertEqual(job["sourcing_partner"], "Agency One")
         self.assertEqual(job["client"], "Agency One")
+        self.assertNotIn("serial_no", job)
+
+    async def test_job_sheet_preview_reports_missing_headers_without_side_effects(self):
+        jobs = FakeJobs([])
+        counters = FakeCounters()
+        service = JobService(jobs, counters)
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(["Job Name"])
+        sheet.append(["Senior Nurse"])
+        output = BytesIO()
+        workbook.save(output)
+
+        preview = await service.preview_upload(output.getvalue())
+
+        self.assertIn("Job Category", preview["missing_columns"])
+        self.assertEqual(preview["total_rows"], 1)
+        self.assertEqual(preview["preview"][0]["job_id"], None)
+        self.assertEqual(jobs.documents, [])
+        self.assertEqual(counters.names, [])
+
+    async def test_job_sheet_preview_and_upload_report_each_missing_field(self):
+        jobs = FakeJobs([])
+        counters = FakeCounters()
+        service = JobService(jobs, counters)
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(list(JOB_COLUMNS))
+        values = {
+            "Job Category": "Engineering",
+            "Job Name": "Software Engineer",
+            "Status": "Open",
+            "Location": "Pune",
+            "Currency": "INR",
+            "Vacancy": 2,
+            "Sourcing Partner": "Direct",
+            "Experience": "3 years",
+            "Qualification": "Bachelor's degree",
+        }
+        sheet.append([values.get(header) for header in JOB_COLUMNS])
+        output = BytesIO()
+        workbook.save(output)
+
+        preview = await service.preview_upload(output.getvalue())
+        report = await service.upload(output.getvalue(), self.user)
+
+        self.assertEqual(preview["missing_columns"], [])
+        self.assertEqual(preview["error_count"], len(preview["errors"]))
+        for errors in (preview["errors"], report["errors"]):
+            self.assertTrue(any(
+                item["row"] == 2 and item["error"].startswith("Country:")
+                for item in errors))
+            self.assertTrue(any(
+                item["row"] == 2 and item["error"].startswith("Salary:")
+                for item in errors))
+        self.assertEqual(jobs.documents, [])
+        self.assertEqual(counters.names, [])
 
 
 if __name__ == "__main__":

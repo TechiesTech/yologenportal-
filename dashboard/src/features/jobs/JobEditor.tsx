@@ -69,6 +69,10 @@ function initialValues(job?: Job): Values {
 
 const inputClass = "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-100";
 
+function FieldRequirement({ required }: { required: boolean }) {
+  return <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${required ? "bg-purple-50 text-purple-700" : "bg-slate-100 text-slate-500"}`}>{required ? "Required" : "Optional"}</span>;
+}
+
 interface Props {
   job?: Job;
   partners: string[];
@@ -136,14 +140,14 @@ export default function JobEditor({ job, partners, onClose, onSave }: Props) {
     }}>
       <section className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-7" role="dialog" aria-modal="true" aria-labelledby="job-modal-title">
         <div className="mb-6 flex items-start justify-between gap-4">
-          <div><p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">{job ? "JOB DETAILS" : "NEW OPPORTUNITY"}</p><h2 className="font-serif text-2xl text-slate-900">{job ? "Edit job listing" : "Create a job listing"}</h2></div>
+          <div><p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">{job ? `JOB DETAILS · ${job.job_id}` : "NEW OPPORTUNITY"}</p><h2 className="font-serif text-2xl text-slate-900">{job ? "Edit job listing" : "Create a job listing"}</h2><p className="mt-1 text-[10px] text-slate-500">Job ID and date added are generated automatically.</p></div>
           <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" type="button" aria-label="Close" onClick={onClose}><X size={19} /></button>
         </div>
         <form onSubmit={submit}>
           <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
             {fields.map(([key, label, required]) => (
               <label className={`block text-xs font-semibold text-slate-600 ${key === "name" ? "sm:col-span-2" : ""}`} key={key}>
-                {label}{required && <span className="text-rose-600"> *</span>}
+                <span className="flex items-center justify-between gap-2">{label}<FieldRequirement required={required} /></span>
                 {key === "currency" ?
                   <select className={inputClass} required value={values[key]} onChange={(event) => update(key, event.target.value)}>
                     <option value="">Select a currency</option>
@@ -154,11 +158,11 @@ export default function JobEditor({ job, partners, onClose, onSave }: Props) {
                 {key === "sourcing_partner" && <datalist id="sourcing-partners">{partners.map((partner) => <option key={partner} value={partner} />)}</datalist>}
               </label>
             ))}
-            <label className="block text-xs font-semibold text-slate-600">Vacancies <span className="text-rose-600">*</span><input className={inputClass} type="number" min="1" max="10000" required value={values.vacancy} onChange={(event) => update("vacancy", event.target.value)} /></label>
-            <label className="block text-xs font-semibold text-slate-600">Remaining vacancies<input className={inputClass} type="number" min="0" max={values.vacancy} value={values.remaining} onChange={(event) => update("remaining", event.target.value)} /></label>
-            <label className="block text-xs font-semibold text-slate-600">Status<select className={inputClass} value={values.status} onChange={(event) => update("status", event.target.value)}>{(["Open", "On Hold", "Closed"] satisfies JobStatus[]).map((status) => <option key={status}>{status}</option>)}</select></label>
-            <label className="block text-xs font-semibold text-slate-600">Gender requirement<select className={inputClass} value={values.gender} onChange={(event) => update("gender", event.target.value)}><option value="">Not specified</option><option>Any</option><option>Female</option><option>Male</option></select></label>
-            <label className="block text-xs font-semibold text-slate-600">Application deadline<input className={inputClass} type="date" value={values.deadline} onChange={(event) => update("deadline", event.target.value)} /></label>
+            <label className="block text-xs font-semibold text-slate-600"><span className="flex items-center justify-between gap-2">Vacancies<FieldRequirement required /></span><input className={inputClass} type="number" min="1" max="10000" required value={values.vacancy} onChange={(event) => update("vacancy", event.target.value)} /></label>
+            <label className="block text-xs font-semibold text-slate-600"><span className="flex items-center justify-between gap-2">Remaining vacancies<FieldRequirement required={false} /></span><input className={inputClass} type="number" min="0" max={values.vacancy} value={values.remaining} onChange={(event) => update("remaining", event.target.value)} /></label>
+            <label className="block text-xs font-semibold text-slate-600"><span className="flex items-center justify-between gap-2">Status<FieldRequirement required /></span><select className={inputClass} value={values.status} onChange={(event) => update("status", event.target.value)}>{(["Open", "On Hold", "Closed"] satisfies JobStatus[]).map((status) => <option key={status}>{status}</option>)}</select></label>
+            <label className="block text-xs font-semibold text-slate-600"><span className="flex items-center justify-between gap-2">Gender requirement<FieldRequirement required={false} /></span><select className={inputClass} value={values.gender} onChange={(event) => update("gender", event.target.value)}><option value="">Not specified</option><option>Any</option><option>Female</option><option>Male</option></select></label>
+            <label className="block text-xs font-semibold text-slate-600"><span className="flex items-center justify-between gap-2">Application deadline<FieldRequirement required={false} /></span><input className={inputClass} type="date" value={values.deadline} onChange={(event) => update("deadline", event.target.value)} /></label>
           </div>
           {error && <p className="mt-4 text-sm text-rose-700">{error}</p>}
           <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">

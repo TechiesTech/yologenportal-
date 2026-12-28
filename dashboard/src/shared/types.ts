@@ -281,3 +281,18 @@ export interface ImportReport {
   updated: number;
   errors: Array<{ row: number; error: string }>;
 }
+
+export interface ImportPreview {
+  headers: string[];
+  missing_columns: string[];
+  total_rows: number;
+  preview: Array<{
+    row: number;
+    job_id: string | null;
+    name: string;
+    country: string;
+    status: string;
+  }>;
+  errors: Array<{ row: number; error: string }>;
+  error_count: number;
+}

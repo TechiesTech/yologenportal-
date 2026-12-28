@@ -58,12 +58,23 @@ async def filter_options(user=Depends(any_role)):
     return await job_service.filter_options()
 
 
-@router.post("/upload")
-async def upload(file: UploadFile, user=Depends(admin_only)):
+async def read_upload_file(file: UploadFile):
     content = await file.read(5 * 1024 * 1024 + 1)
     if (not (file.filename or "").lower().endswith(".xlsx")
             or len(content) > 5 * 1024 * 1024):
         raise HTTPException(400, "Upload an .xlsx file up to 5 MB")
+    return content
+
+
+@router.post("/upload/preview")
+async def preview_upload(file: UploadFile, user=Depends(admin_only)):
+    content = await read_upload_file(file)
+    return await job_service.preview_upload(content)
+
+
+@router.post("/upload")
+async def upload(file: UploadFile, user=Depends(admin_only)):
+    content = await read_upload_file(file)
     return await job_service.upload(content, user)
 
 

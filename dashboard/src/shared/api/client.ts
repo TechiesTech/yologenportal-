@@ -14,6 +14,7 @@ import type {
   EmployeeStatus,
   Employee,
   ImportReport,
+  ImportPreview,
   Job,
   JobFilterOptions,
   JobInput,
@@ -167,6 +168,14 @@ export const api = {
     const form = new FormData();
     form.append("file", file);
     return request<ImportReport>("/api/jobs/upload", {
+      method: "POST",
+      body: form,
+    });
+  },
+  previewJobUpload: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<ImportPreview>("/api/jobs/upload/preview", {
       method: "POST",
       body: form,
     });
