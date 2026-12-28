@@ -24,9 +24,9 @@ export default function AppSidebar({ profile, page, isAdmin, mobileOpen, onNavig
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col bg-[#8200f5] px-4 py-6 text-white transition-transform md:w-[230px] ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
         <div className="flex items-center gap-3 px-2">
           <img
-            src="https://res.cloudinary.com/droqi9jl3/image/upload/v1798444093/Yologen_Purple_Wordmark_Logo_um5tkl.png"
+            src="https://res.cloudinary.com/droqi9jl3/image/upload/v1792413052/White_YOLOGen_Flight_Logo_bdhwgp.png"
             alt="YOLOgen Portal"
-            className="h-auto w-36 shrink-0 rounded-lg bg-white p-1.5"
+            className="h-auto w-36 shrink-0"
           />
           <button className="ml-auto rounded-md p-1 text-purple-100 hover:bg-white/10 md:hidden" aria-label="Close navigation" onClick={onClose}><X size={19} /></button>
         </div>
