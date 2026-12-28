@@ -1,1 +1,31 @@
 @import "tailwindcss";
+
+@keyframes auth-character-float {
+  0%, 100% { transform: translateY(0) rotateX(0deg); }
+  50% { transform: translateY(-8px) rotateX(5deg); }
+}
+
+@keyframes auth-scene-shake {
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+.auth-scene-character {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: auth-character-float 3.8s ease-in-out infinite;
+  filter: drop-shadow(0 10px 9px rgb(56 37 99 / 12%));
+}
+
+.auth-scene-character--black { animation-delay: -1.3s; }
+.auth-scene-character--yellow { animation-delay: -2.1s; }
+.auth-scene-character--orange { animation-delay: -0.7s; }
+.auth-scene--loading .auth-scene-character { animation-duration: 0.8s; }
+.auth-scene--error { animation: auth-scene-shake 0.32s ease-in-out 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-scene-character,
+  .auth-scene--error {
+    animation: none;
+  }
+}

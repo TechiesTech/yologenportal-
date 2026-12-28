@@ -1,16 +1,28 @@
-type CharacterMood = "idle" | "email" | "password" | "loading" | "error" | "signup" | "forgot";
+type CharacterMood =
+  | "idle"
+  | "email"
+  | "password-hidden"
+  | "password-visible"
+  | "loading"
+  | "error"
+  | "signup"
+  | "forgot";
 
 interface Props {
   mood: CharacterMood;
 }
 
 export default function CharacterScene({ mood }: Props) {
-  const pupilOffset = mood === "email" || mood === "signup" ? 3 : mood === "password" ? -2 : 0;
+  const pupilOffset = mood === "email" || mood === "signup" || mood === "password-visible"
+    ? 3
+    : mood === "password-hidden"
+      ? -2
+      : 0;
 
   function renderFace(x: number, y: number, scale = 1) {
     return (
       <g transform={`translate(${x} ${y}) scale(${scale})`} className="auth-scene-face">
-        {mood === "password" ? (
+        {mood === "password-hidden" ? (
           <g fill="none" stroke="#27203a" strokeLinecap="round" strokeWidth="3">
             <path d="M-19 1q9 9 18 0" />
             <path d="M2 1q9 9 18 0" />
