@@ -22,13 +22,20 @@ export default function AppSidebar({ profile, page, isAdmin, mobileOpen, onNavig
   return (
     <>
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col bg-[#8200f5] px-4 py-6 text-white transition-transform md:w-[230px] ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
-        <div className="flex items-center gap-3 px-2">
-          <img
-            src="https://res.cloudinary.com/droqi9jl3/image/upload/v1792413052/White_YOLOGen_Flight_Logo_bdhwgp.png"
-            alt="YOLOgen Portal"
-            className="h-auto w-36 shrink-0"
-          />
-          <button className="ml-auto rounded-md p-1 text-purple-100 hover:bg-white/10 md:hidden" aria-label="Close navigation" onClick={onClose}><X size={19} /></button>
+        <div className="flex items-start gap-3 px-2">
+          <div className="flex min-w-0 flex-col items-center">
+            <img
+              src="https://res.cloudinary.com/droqi9jl3/image/upload/v1792413052/White_YOLOGen_Flight_Logo_bdhwgp.png"
+              alt="YOLOgen"
+              className="h-auto w-36 shrink-0"
+            />
+            <div className="mt-1 flex w-full items-center gap-2 text-[10px] font-semibold tracking-[.18em] text-purple-200">
+              <span aria-hidden="true" className="h-px flex-1 bg-purple-200/70" />
+              <span>PORTAL</span>
+              <span aria-hidden="true" className="h-px flex-1 bg-purple-200/70" />
+            </div>
+          </div>
+          <button className="ml-auto mt-1 rounded-md p-1 text-purple-100 hover:bg-white/10 md:hidden" aria-label="Close navigation" onClick={onClose}><X size={19} /></button>
         </div>
         <p className="mb-3 mt-12 px-3 text-[9px] font-bold tracking-[.18em] text-purple-200">WORKSPACE</p>
         <nav className="grid gap-1" aria-label="Main navigation">
