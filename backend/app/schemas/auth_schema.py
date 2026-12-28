@@ -11,7 +11,7 @@ class RegisterRequest(BaseModel):
     email: Email
     mobile: Mobile
     password: Password
-    role: StaffRole
+    role: StaffRole | None = None
 
 class ChangePassword(BaseModel):
     model_config = ConfigDict(extra="forbid")

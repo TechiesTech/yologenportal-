@@ -24,7 +24,9 @@ class AuthService:
             raise HTTPException(429, "Too many requests. Try later")
 
         hashed = await run_in_threadpool(self.hasher.hash, data.password)
-        user = User(**data.model_dump(exclude={"password"}), password=hashed)
+        user = User(
+            **data.model_dump(exclude={"password", "role"}),
+            password=hashed, role="employee")
         try:
             await self.users.insert(user.model_dump(exclude_none=True))
         except DuplicateKeyError:

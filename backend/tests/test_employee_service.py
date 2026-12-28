@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 
 from app.services.employee_service import EmployeeService
 
@@ -8,6 +9,8 @@ class FakeUsers:
         self.query = None
         self.skip = None
         self.limit = None
+        self.staff_update = None
+        self.staff_member = {"status": "pending"}
 
     async def list_staff(self, query, skip, limit):
         self.query = query
@@ -20,6 +23,18 @@ class FakeUsers:
             {"_id": {"role": "employee", "status": "active"}, "count": 2},
             {"_id": {"role": "counsellor", "status": "pending"}, "count": 1},
         ]
+
+    async def find_by_id(self, user_id):
+        return self.staff_member
+
+    async def update_staff(self, user_id, statuses, changes):
+        self.staff_update = (user_id, statuses, changes)
+        return True
+
+
+class FakeCounters:
+    async def next(self, name):
+        return 7
 
 
 class EmployeeServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -39,6 +54,11 @@ class EmployeeServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             self.users.query["$or"][0]["name"]["$regex"], r"a\.\+")
 
+    async def test_employee_list_can_include_all_statuses(self):
+        await self.service.list_employees(None, None, None, 1, 20)
+
+        self.assertEqual(self.users.query, {})
+
     async def test_overview_flattens_staff_counts(self):
         result = await self.service.overview()
 
@@ -46,6 +66,19 @@ class EmployeeServiceTests(unittest.IsolatedAsyncioTestCase):
             {"role": "employee", "status": "active", "count": 2},
             {"role": "counsellor", "status": "pending", "count": 1},
         ])
+
+    async def test_approval_sets_admin_selected_role(self):
+        service = EmployeeService(self.users, FakeCounters())
+
+        await service.approve(
+            "staff-id", date(2026, 12, 28), "counsellor",
+            {"_id": "admin-id", "name": "Admin"})
+
+        user_id, statuses, changes = self.users.staff_update
+        self.assertEqual(user_id, "staff-id")
+        self.assertEqual(statuses, ["pending"])
+        self.assertEqual(changes["role"], "counsellor")
+        self.assertEqual(changes["status"], "active")
 
 
 if __name__ == "__main__":

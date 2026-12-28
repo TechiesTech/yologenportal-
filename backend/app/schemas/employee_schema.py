@@ -6,6 +6,7 @@ from app.validations.employee_validation import AccountStatus, JoiningDate
 class ApproveEmployee(BaseModel):
     model_config = ConfigDict(extra="forbid")
     joining_date: JoiningDate
+    role: StaffRole
 class ChangeStatus(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: AccountStatus

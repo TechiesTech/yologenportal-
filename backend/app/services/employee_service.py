@@ -14,9 +14,11 @@ class EmployeeService:
         return f"YG{joining_date:%y}{sequence:03d}"
 
     async def list_employees(
-            self, status: str, role: str | None, search: str | None,
+            self, status: str | None, role: str | None, search: str | None,
             page: int, limit: int):
-        query = {"status": status}
+        query = {}
+        if status:
+            query["status"] = status
         if role:
             query["role"] = role
         if search:
@@ -33,7 +35,8 @@ class EmployeeService:
         return [{**row["_id"], "count": row["count"]}
                 for row in await self.users.staff_counts()]
 
-    async def approve(self, user_id: str, joining_date: date, admin: dict):
+    async def approve(
+            self, user_id: str, joining_date: date, role: str, admin: dict):
         user = await self.users.find_by_id(user_id)
         if not user or user["status"] != "pending":
             raise HTTPException(409, "No pending request found")
@@ -41,6 +44,7 @@ class EmployeeService:
         emp_id = await self.create_emp_id(joining_date)
         updated = await self.users.update_staff(user_id, ["pending"], {
             "emp_id": emp_id,
+            "role": role,
             "status": "active",
             "joining_date": datetime.combine(
                 joining_date, time.min, timezone.utc),

@@ -16,7 +16,6 @@ export default function AuthScreen({ onLogin }: Props) {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [mobile, setMobile] = useState("");
-  const [role, setRole] = useState<"employee" | "counsellor">("employee");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -32,7 +31,7 @@ export default function AuthScreen({ onLogin }: Props) {
     try {
       if (mode === "register") {
         const result = await api.register({
-          name, email: username, mobile, password, role,
+          name, email: username, mobile, password,
         });
         setNotice(result.message);
         setMode("login");
@@ -73,7 +72,7 @@ export default function AuthScreen({ onLogin }: Props) {
   }[mode];
   const subheading = {
     login: "Sign in to pick up where your team left off.",
-    register: "Your request will be reviewed by a workspace admin.",
+    register: "An admin will assign your role and review your access request.",
     forgot: "We’ll email a one-time code if the account is active.",
     reset: "Enter the 6-digit code sent to your registered email.",
   }[mode];
@@ -124,7 +123,6 @@ export default function AuthScreen({ onLogin }: Props) {
             {mode === "register" && <>
               <label className="text-xs font-semibold text-slate-700">Full name<input className={fieldClass} required minLength={2} maxLength={50} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" /></label>
               <label className="text-xs font-semibold text-slate-700">Mobile number<input className={fieldClass} required type="tel" pattern="[6-9][0-9]{9}" title="Enter a 10-digit Indian mobile number" autoComplete="tel" value={mobile} onChange={(event) => setMobile(event.target.value)} placeholder="10-digit mobile number" /></label>
-              <label className="text-xs font-semibold text-slate-700">Joining as<select className={fieldClass} value={role} onChange={(event) => setRole(event.target.value as "employee" | "counsellor")}><option value="employee">Employee</option><option value="counsellor">Counsellor</option></select></label>
             </>}
             <label className="text-xs font-semibold text-slate-700">{identifierLabel}<input className={fieldClass} required type={mode === "register" ? "email" : "text"} autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={mode === "register" ? "you@company.com" : "you@company.com or YG..."} /></label>
             {mode === "reset" && <label className="text-xs font-semibold text-slate-700">6-digit email code<input className={fieldClass} required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" /></label>}

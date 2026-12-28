@@ -15,7 +15,7 @@ admin_only = require_role("admin")
 @router.get("")
 async def list_employees(
         status: Literal[
-            "pending", "active", "rejected", "disabled"] = "pending",
+            "pending", "active", "rejected", "disabled"] | None = None,
         role: Literal["employee", "counsellor"] | None = None,
         search: str | None = Query(None, max_length=50),
         page: int = Query(1, ge=1),
@@ -33,7 +33,8 @@ async def overview(admin=Depends(admin_only)):
 @router.patch("/{user_id}/approve")
 async def approve(user_id: UserId, data: ApproveEmployee,
                   admin=Depends(admin_only)):
-    return await employee_service.approve(user_id, data.joining_date, admin)
+    return await employee_service.approve(
+        user_id, data.joining_date, data.role, admin)
 
 
 @router.patch("/{user_id}/reject")

@@ -117,7 +117,6 @@ export const api = {
     email: string;
     mobile: string;
     password: string;
-    role: "employee" | "counsellor";
   }) =>
     request<{ message: string }>("/api/auth/register-request", {
       method: "POST",
@@ -197,10 +196,14 @@ export const api = {
     ),
   employeeOverview: () =>
     request<EmployeeOverviewItem[]>("/api/employees/overview"),
-  approveEmployee: (id: string, joining_date: string) =>
+  approveEmployee: (
+    id: string,
+    joining_date: string,
+    role: EmployeeRole,
+  ) =>
     request<{ message: string; emp_id: string }>(
       `/api/employees/${encodeURIComponent(id)}/approve`,
-      { method: "PATCH", body: JSON.stringify({ joining_date }) },
+      { method: "PATCH", body: JSON.stringify({ joining_date, role }) },
     ),
   rejectEmployee: (id: string) =>
     request<{ message: string }>(`/api/employees/${encodeURIComponent(id)}/reject`, {

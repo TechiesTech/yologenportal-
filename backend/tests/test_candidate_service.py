@@ -239,8 +239,7 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
             name="jANE_dOE",
             email="JANE.DOE@EXAMPLE.COM",
             mobile="9876543211",
-            password="Unique-Safe-Password-2026",
-            role="employee")
+            password="Unique-Safe-Password-2026")
 
         self.assertEqual(candidate.name, "Candidate One")
         self.assertEqual(candidate.experience, "Three Years")
