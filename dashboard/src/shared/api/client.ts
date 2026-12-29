@@ -1,14 +1,5 @@
 import type {
-  Candidate,
-  CandidateDetailsInput,
-  CandidateDocumentReviewInput,
-  CandidateDocumentType,
-  CandidateFilterOptions,
-  CandidateFilters,
-  CandidateIntakeInput,
   CandidateOverview,
-  CandidateSummary,
-  CandidateStageInput,
   EmployeeOverviewItem,
   EmployeeRole,
   EmployeeStatus,
@@ -219,75 +210,5 @@ export const api = {
       `/api/employees/${encodeURIComponent(id)}/role`,
       { method: "PATCH", body: JSON.stringify({ role }) },
     ),
-  candidates: (filters: CandidateFilters) =>
-    request<PageResult<Candidate>>(`/api/candidates${queryString(filters)}`),
   candidateOverview: () => request<CandidateOverview>("/api/candidates/overview"),
-  candidateSummary: () =>
-    request<CandidateSummary>("/api/candidates/summary"),
-  candidateFilterOptions: () =>
-    request<CandidateFilterOptions>("/api/candidates/filter-options"),
-  candidate: (applicationId: string) =>
-    request<Candidate>(`/api/candidates/${encodeURIComponent(applicationId)}`),
-  createCandidate: (data: CandidateIntakeInput) =>
-    request<{ application_id: string }>("/api/candidates", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  exportCandidates: (filters: CandidateFilters) =>
-    downloadFile(
-      `/api/candidates/export${queryString(filters)}`,
-      "candidates.xlsx",
-    ),
-  assignCandidate: (applicationId: string, emp_id: string) =>
-    request<{ message: string }>(
-      `/api/candidates/${encodeURIComponent(applicationId)}/assign`,
-      { method: "PATCH", body: JSON.stringify({ emp_id }) },
-    ),
-  updateCandidateDetails: (
-    applicationId: string,
-    data: CandidateDetailsInput,
-  ) =>
-    request<{ message: string }>(
-      `/api/candidates/${encodeURIComponent(applicationId)}/details`,
-      { method: "PATCH", body: JSON.stringify(data) },
-    ),
-  updateCandidateStage: (applicationId: string, data: CandidateStageInput) =>
-    request<{ message: string }>(
-      `/api/candidates/${encodeURIComponent(applicationId)}/stage`,
-      { method: "PATCH", body: JSON.stringify(data) },
-    ),
-  uploadCandidateDocument: (
-    applicationId: string,
-    docType: CandidateDocumentType,
-    file: File,
-  ) => {
-    const form = new FormData();
-    form.append("file", file);
-    return request<{ message: string }>(
-      `/api/candidates/${encodeURIComponent(applicationId)}/documents/${docType}`,
-      { method: "POST", body: form },
-    );
-  },
-  downloadCandidateDocument: (
-    applicationId: string,
-    docType: CandidateDocumentType,
-  ) =>
-    downloadFile(
-      `/api/candidates/${encodeURIComponent(applicationId)}/documents/${docType}`,
-      `${applicationId}_${docType}`,
-    ),
-  reviewCandidateDocument: (
-    applicationId: string,
-    docType: CandidateDocumentType,
-    data: CandidateDocumentReviewInput,
-  ) =>
-    request<{ message: string }>(
-      `/api/candidates/${encodeURIComponent(applicationId)}/documents/${docType}/review`,
-      { method: "PATCH", body: JSON.stringify(data) },
-    ),
-  setCandidateFollowUp: (applicationId: string, follow_up_date: string) =>
-    request<{ message: string }>(
-      `/api/candidates/${encodeURIComponent(applicationId)}/follow-up${queryString({ follow_up_date })}`,
-      { method: "PATCH" },
-    ),
 };

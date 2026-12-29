@@ -51,41 +51,41 @@ const DETAIL_FIELDS: Array<{
   placeholder?: string;
   title?: string;
 }> = [
-  { key: "father_name", label: "Father name" },
-  {
-    key: "passport_number",
-    label: "Passport number",
-    pattern: "[A-Za-z][0-9]{7}",
-    maxLength: 8,
-    placeholder: "e.g. N1234567",
-    title: "1 uppercase letter followed by 7 digits (e.g. N1234567)",
-  },
-  { key: "passport_expiry", label: "Passport expiry", type: "date" },
-  {
-    key: "pan_number",
-    label: "PAN number",
-    pattern: "[A-Za-z]{5}[0-9]{4}[A-Za-z]",
-    maxLength: 10,
-    placeholder: "e.g. ABCDE1234F",
-    title: "5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)",
-  },
-  {
-    key: "aadhar_number",
-    label: "Aadhaar number",
-    pattern: "[2-9][0-9]{11}",
-    maxLength: 12,
-    placeholder: "12-digit Aadhaar number",
-    title: "12 digits starting with 2–9 (e.g. 234567890123)",
-  },
-  { key: "current_location", label: "Current location" },
-  { key: "address", label: "Address" },
-  { key: "emergency_name", label: "Emergency contact name" },
-  { key: "emergency_mobile", label: "Emergency contact mobile", type: "tel" },
-  { key: "overseas_experience", label: "Overseas experience" },
-  { key: "languages", label: "Languages" },
-  { key: "expected_salary", label: "Expected salary" },
-  { key: "available_from", label: "Available from", type: "date" },
-];
+    { key: "father_name", label: "Father name" },
+    {
+      key: "passport_number",
+      label: "Passport number",
+      pattern: "[A-Za-z][0-9]{7}",
+      maxLength: 8,
+      placeholder: "e.g. N1234567",
+      title: "1 uppercase letter followed by 7 digits (e.g. N1234567)",
+    },
+    { key: "passport_expiry", label: "Passport expiry", type: "date" },
+    {
+      key: "pan_number",
+      label: "PAN number",
+      pattern: "[A-Za-z]{5}[0-9]{4}[A-Za-z]",
+      maxLength: 10,
+      placeholder: "e.g. ABCDE1234F",
+      title: "5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)",
+    },
+    {
+      key: "aadhar_number",
+      label: "Aadhaar number",
+      pattern: "[2-9][0-9]{11}",
+      maxLength: 12,
+      placeholder: "12-digit Aadhaar number",
+      title: "12 digits starting with 2–9 (e.g. 234567890123)",
+    },
+    { key: "current_location", label: "Current location" },
+    { key: "address", label: "Address" },
+    { key: "emergency_name", label: "Emergency contact name" },
+    { key: "emergency_mobile", label: "Emergency contact mobile", type: "tel" },
+    { key: "overseas_experience", label: "Overseas experience" },
+    { key: "languages", label: "Languages" },
+    { key: "expected_salary", label: "Expected salary" },
+    { key: "available_from", label: "Available from", type: "date" },
+  ];
 
 const INITIAL_DETAILS: DetailValues = {
   father_name: "",
@@ -325,7 +325,6 @@ export default function CandidateDetailsModal({
   const currentStage = candidate?.stage ?? "";
   const currentStageIndex = PIPELINE_STAGES.indexOf(currentStage as CandidateStage);
   const isClosedExit = currentStage === "Rejected" || currentStage === "Withdrawn";
-  const previousStage = currentStageIndex > 0 ? PIPELINE_STAGES[currentStageIndex - 1] : null;
   const nextStage =
     currentStageIndex >= 0 && currentStageIndex < PIPELINE_STAGES.length - 1
       ? PIPELINE_STAGES[currentStageIndex + 1]
@@ -423,37 +422,6 @@ export default function CandidateDetailsModal({
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Recruitment progress (click any stage)
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                  {previousStage && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStep(previousStage)}
-                      className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800 hover:bg-emerald-200"
-                    >
-                      Previous: {previousStage}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStep(currentStage)}
-                    className={`rounded-full px-2.5 py-0.5 ${
-                      isClosedExit
-                        ? "bg-rose-100 text-rose-700"
-                        : "bg-purple-100 text-purple-800 hover:bg-purple-200"
-                    }`}
-                  >
-                    Current: {currentStage}
-                  </button>
-                  {nextStage && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStep(nextStage)}
-                      className="rounded-full border border-purple-300 bg-white px-2.5 py-0.5 text-purple-700 hover:bg-purple-50"
-                    >
-                      Next: {nextStage}
-                    </button>
-                  )}
-                </div>
               </div>
 
               <div className="overflow-x-auto pb-1">
@@ -468,33 +436,30 @@ export default function CandidateDetailsModal({
                         <button
                           type="button"
                           onClick={() => setSelectedStep(step)}
-                          className={`flex flex-col items-center rounded-lg px-1.5 py-1 text-center transition ${
-                            isFocused ? "bg-white shadow-sm ring-1 ring-purple-300" : "hover:bg-white/70"
-                          }`}
+                          className={`flex flex-col items-center rounded-lg px-1.5 py-1 text-center transition ${isFocused ? "bg-white shadow-sm ring-1 ring-purple-300" : "hover:bg-white/70"
+                            }`}
                         >
                           <span
-                            className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold transition ${
-                              isDone
+                            className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold transition ${isDone
                                 ? "bg-emerald-600 text-white"
                                 : isCurrent
                                   ? "bg-purple-700 text-white ring-4 ring-purple-100"
                                   : isNext
                                     ? "border-2 border-purple-400 bg-purple-50 text-purple-700"
                                     : "border border-slate-300 bg-white text-slate-400"
-                            }`}
+                              }`}
                           >
                             {isDone ? <Check size={12} /> : index + 1}
                           </span>
                           <span
-                            className={`mt-1.5 whitespace-nowrap text-[10px] ${
-                              isCurrent
+                            className={`mt-1.5 whitespace-nowrap text-[10px] ${isCurrent
                                 ? "font-bold text-purple-800"
                                 : isDone
                                   ? "font-semibold text-emerald-700"
                                   : isNext
                                     ? "font-semibold text-purple-700"
                                     : "text-slate-400"
-                            }`}
+                              }`}
                           >
                             {step}
                           </span>
@@ -504,9 +469,8 @@ export default function CandidateDetailsModal({
                         </button>
                         {index < PIPELINE_STAGES.length - 1 && (
                           <div
-                            className={`mx-1 mb-5 h-0.5 flex-1 ${
-                              isDone ? "bg-emerald-400" : isCurrent ? "bg-purple-300" : "bg-slate-200"
-                            }`}
+                            className={`mx-1 mb-5 h-0.5 flex-1 ${isDone ? "bg-emerald-400" : isCurrent ? "bg-purple-300" : "bg-slate-200"
+                              }`}
                           />
                         )}
                       </li>
@@ -623,9 +587,8 @@ export default function CandidateDetailsModal({
                     <label key={key} className="block text-xs font-semibold text-slate-600">
                       {label}
                       <input
-                        className={`${inputClass} ${
-                          key === "passport_number" || key === "pan_number" ? "uppercase" : ""
-                        } ${fieldErrors[key] ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100" : ""}`}
+                        className={`${inputClass} ${key === "passport_number" || key === "pan_number" ? "uppercase" : ""
+                          } ${fieldErrors[key] ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100" : ""}`}
                         type={type || "text"}
                         pattern={pattern}
                         placeholder={placeholder}
@@ -683,15 +646,15 @@ export default function CandidateDetailsModal({
               </form>
             )}
 
-            {(activeStep === "Documents Pending" || activeStep === "Documents Verified") && canManage && (
+            {activeStep === "Documents Pending" && canManage && (
               <section className="mb-5 rounded-xl border border-slate-200 p-4">
                 <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                   <div>
                     <h3 className="text-xs font-semibold text-slate-800">
-                      Candidate documents (Stage: {activeStep})
+                      Upload candidate documents (Stage: Documents Pending)
                     </h3>
                     <p className="mt-1 text-[10px] text-slate-500">
-                      PDF, JPG or PNG · maximum 5 MB. View opens securely with auth header.
+                      Upload or replace PDF, JPG, or PNG files (max 5 MB). Required documents are marked with *.
                     </p>
                   </div>
                   {!consentRecorded && (
@@ -703,7 +666,118 @@ export default function CandidateDetailsModal({
 
                 <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Required checklist for Documents Verified ({REQUIRED_DOCS.filter((d) => candidate.documents?.[d]?.status === "Verified").length}/{REQUIRED_DOCS.length} verified)
+                    Upload progress ({REQUIRED_DOCS.filter((d) => !!candidate.documents?.[d]).length}/{REQUIRED_DOCS.length} required uploaded)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {DOCUMENT_LIST.filter((d) => d.required).map((doc) => {
+                      const uploaded = !!candidate.documents?.[doc.type];
+                      return (
+                        <span
+                          key={doc.type}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${uploaded ? "bg-blue-100 text-blue-800" : "border border-slate-200 bg-white text-slate-600"
+                            }`}
+                        >
+                          {uploaded && <Check size={11} />}
+                          {doc.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {DOCUMENT_LIST.map(({ type, label, required }) => {
+                    const doc = candidate.documents?.[type];
+                    return (
+                      <div
+                        key={type}
+                        className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2.5"
+                      >
+                        <FileText className="shrink-0 text-slate-400" size={15} />
+                        <div className="min-w-0 flex-1">
+                          <strong className="block truncate text-[11px] font-semibold text-slate-700">
+                            {label}
+                            {required ? " *" : ""}
+                          </strong>
+                          <span
+                            className={`mt-0.5 block text-[10px] ${doc?.status === "Verified"
+                                ? "text-emerald-700"
+                                : doc?.status === "Rejected"
+                                  ? "text-rose-700"
+                                  : "text-slate-500"
+                              }`}
+                          >
+                            {doc ? `Uploaded (${doc.status})` : "Not uploaded"}
+                            {doc?.reason ? ` · ${doc.reason}` : ""}
+                          </span>
+                        </div>
+                        {doc && (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:text-purple-700 disabled:opacity-50"
+                            title={`View ${label}`}
+                            disabled={working}
+                            onClick={() => void openDocumentBlob(type)}
+                          >
+                            <Eye size={13} />
+                            View
+                          </button>
+                        )}
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-[10px] font-semibold text-purple-800 hover:bg-purple-100 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                          <Upload size={13} />
+                          {doc ? "Replace" : "Upload"}
+                          <input
+                            className="sr-only"
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            disabled={!consentRecorded || working}
+                            onChange={(e) => {
+                              uploadDocument(type, e.target.files?.[0]);
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {currentStage !== "Documents Pending" && (
+                  <div className="mt-4 flex justify-end">
+                    <button
+                      type="button"
+                      className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                      disabled={!candidate.assigned_to || working}
+                      onClick={() =>
+                        void runAction(
+                          () => candidateApi.changeStage(applicationId, { stage: "Documents Pending" }),
+                          "Moved to Documents Pending",
+                        )
+                      }
+                    >
+                      Mark Documents Pending
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {activeStep === "Documents Verified" && canManage && (
+              <section className="mb-5 rounded-xl border border-slate-200 p-4">
+                <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                  <div>
+                    <h3 className="text-xs font-semibold text-slate-800">
+                      Verify candidate documents (Stage: Documents Verified)
+                    </h3>
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      View each uploaded document and mark it Verified or Reject with a reason. All 7 required documents must be verified.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Verification checklist ({REQUIRED_DOCS.filter((d) => candidate.documents?.[d]?.status === "Verified").length}/{REQUIRED_DOCS.length} verified)
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {DOCUMENT_LIST.filter((d) => d.required).map((doc) => {
@@ -712,9 +786,8 @@ export default function CandidateDetailsModal({
                       return (
                         <span
                           key={doc.type}
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                            ok ? "bg-emerald-100 text-emerald-800" : "border border-slate-200 bg-white text-slate-600"
-                          }`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${ok ? "bg-emerald-100 text-emerald-800" : "border border-slate-200 bg-white text-slate-600"
+                            }`}
                         >
                           {ok && <Check size={11} />}
                           {doc.label}
@@ -739,62 +812,52 @@ export default function CandidateDetailsModal({
                             {required ? " *" : ""}
                           </strong>
                           <span
-                            className={`mt-0.5 block text-[10px] ${
-                              doc?.status === "Verified"
+                            className={`mt-0.5 block text-[10px] ${doc?.status === "Verified"
                                 ? "text-emerald-700"
                                 : doc?.status === "Rejected"
                                   ? "text-rose-700"
                                   : "text-slate-500"
-                            }`}
+                              }`}
                           >
                             {doc?.status ?? "Not uploaded"}
                             {doc?.reason ? ` · ${doc.reason}` : ""}
                           </span>
                         </div>
-                        {doc && (
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:text-purple-700 disabled:opacity-50"
-                            title={`View ${label}`}
-                            disabled={working}
-                            onClick={() => void openDocumentBlob(type)}
-                          >
-                            <Eye size={13} />
-                            View
-                          </button>
-                        )}
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:border-purple-200 hover:text-purple-700 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
-                          <Upload size={13} />
-                          {doc ? "Replace" : "Upload"}
-                          <input
-                            className="sr-only"
-                            type="file"
-                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                            disabled={!consentRecorded || working}
-                            onChange={(e) => {
-                              uploadDocument(type, e.target.files?.[0]);
-                              e.currentTarget.value = "";
-                            }}
-                          />
-                        </label>
-                        {doc && (
+                        {doc ? (
                           <>
                             <button
                               type="button"
-                              className="rounded-md p-1.5 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-                              title="Verify document"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:text-purple-700 disabled:opacity-50"
+                              title={`View ${label}`}
                               disabled={working}
-                              onClick={() => {
-                                setReviewingDoc(type);
-                                setReviewStatus("Verified");
-                                setReviewReason("");
-                              }}
+                              onClick={() => void openDocumentBlob(type)}
                             >
-                              <Check size={15} />
+                              <Eye size={13} />
+                              View
                             </button>
+                            {doc.status !== "Verified" && (
+                              <button
+                                type="button"
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                                title={`Verify ${label}`}
+                                disabled={working}
+                                onClick={() =>
+                                  void runAction(
+                                    () =>
+                                      candidateApi.reviewDocument(applicationId, type, {
+                                        status: "Verified",
+                                      }),
+                                    `${label} verified`,
+                                  )
+                                }
+                              >
+                                <Check size={13} />
+                                Verify
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="text-[10px] font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                              className="rounded-md border border-rose-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                               disabled={working}
                               onClick={() => {
                                 setReviewingDoc(type);
@@ -805,6 +868,10 @@ export default function CandidateDetailsModal({
                               Reject
                             </button>
                           </>
+                        ) : (
+                          <span className="text-[10px] italic text-slate-400">
+                            Upload in Documents Pending
+                          </span>
                         )}
                       </div>
                     );
@@ -862,23 +929,8 @@ export default function CandidateDetailsModal({
                   </form>
                 )}
 
-                <div className="mt-4 flex flex-wrap justify-end gap-2">
-                  {activeStep === "Documents Pending" && currentStage !== "Documents Pending" && (
-                    <button
-                      type="button"
-                      className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
-                      disabled={!candidate.assigned_to || working}
-                      onClick={() =>
-                        void runAction(
-                          () => candidateApi.changeStage(applicationId, { stage: "Documents Pending" }),
-                          "Moved to Documents Pending",
-                        )
-                      }
-                    >
-                      Mark Documents Pending
-                    </button>
-                  )}
-                  {activeStep === "Documents Verified" && currentStage !== "Documents Verified" && (
+                {currentStage !== "Documents Verified" && (
+                  <div className="mt-4 flex justify-end">
                     <button
                       type="button"
                       className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
@@ -892,8 +944,8 @@ export default function CandidateDetailsModal({
                     >
                       Mark Documents Verified
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </section>
             )}
 
@@ -982,7 +1034,7 @@ export default function CandidateDetailsModal({
                         onChange={(e) => setStageNotes(e.target.value)}
                       />
                     </label>
-                    {!isClosedExit && (
+                    {!isClosedExit && currentStage !== activeStep && (
                       <button
                         type="submit"
                         className="mt-3 rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
@@ -995,6 +1047,12 @@ export default function CandidateDetailsModal({
                       >
                         {working ? "Saving…" : `Move to ${activeStep}`}
                       </button>
+                    )}
+                    {currentStage === "Joined" && activeStep === "Joined" && (
+                      <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                        <Check size={14} />
+                        Recruitment complete — Candidate has joined.
+                      </p>
                     )}
                   </form>
 
@@ -1069,10 +1127,7 @@ export default function CandidateDetailsModal({
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-slate-600">
-                      Close application if candidate is not moving forward:
-                    </span>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
@@ -1090,6 +1145,16 @@ export default function CandidateDetailsModal({
                         Mark Withdrawn
                       </button>
                     </div>
+                    {nextStage && activeStep === currentStage && (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 rounded-lg bg-purple-700 px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-purple-800"
+                        onClick={() => setSelectedStep(nextStage)}
+                      >
+                        Continue to {nextStage}
+                        <ChevronRight size={13} />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
