@@ -11,6 +11,9 @@ class CandidateRepository:
     async def find_one(self, query: dict, projection: dict | None = None):
         return await self.candidates.find_one(query, projection)
 
+    async def find_latest(self, query: dict):
+        return await self.candidates.find_one(query, sort=[("created_at", -1)])
+
     async def update(self, query: dict, update: dict):
         result = await self.candidates.update_one(query, update)
         return result.matched_count == 1

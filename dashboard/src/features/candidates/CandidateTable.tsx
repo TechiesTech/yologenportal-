@@ -16,19 +16,6 @@ interface Props {
   onSelect: (applicationId: string) => void;
 }
 
-function formatDocuments(documents?: Candidate["documents"]): string {
-  const entries = Object.entries(documents || {});
-  if (entries.length === 0) return "—";
-  const verified = entries.filter(([, doc]) => doc?.status === "Verified").length;
-  return `${verified}/${entries.length} verified`;
-}
-
-function formatHistory(history?: Candidate["history"]): string {
-  if (!history || history.length === 0) return "—";
-  const latest = history[history.length - 1];
-  return `${latest.action} (${history.length})`;
-}
-
 export default function CandidateTable({
   role,
   items,
@@ -47,21 +34,14 @@ export default function CandidateTable({
 
   const headings = canViewSensitive
     ? [
-        "S.NO", "APPLICATION ID", "CANDIDATE NAME", "FATHER NAME",
-        "MOBILE", "EMAIL", "DATE OF BIRTH", "GENDER", "JOB ID", "JOB TITLE", "STAGE",
-        "COUNSELLOR", "COUNSELLOR ID", "INTERVIEW DATE", "FOLLOW-UP DATE",
-        "EXPERIENCE", "QUALIFICATION", "PASSPORT NUMBER", "PASSPORT EXPIRY",
-        "PAN NUMBER", "AADHAAR NUMBER", "CURRENT LOCATION", "ADDRESS",
-        "MARITAL STATUS", "OVERSEAS EXPERIENCE", "LANGUAGES", "EXPECTED SALARY",
-        "AVAILABLE FROM", "EMERGENCY CONTACT", "EMERGENCY MOBILE",
-        "REFERRAL TYPE", "REFERRED BY", "REFERRER ID", "REFERRED AT",
-        "ADDED BY", "ADDED BY ID", "ADDED ON", "CONSENT AT",
-        "DOCUMENTS", "HISTORY", "INTAKE NOTES", "ACTIONS",
-      ]
+      "S.NO", "APPLICATION ID", "CANDIDATE NAME", "MOBILE",
+      "JOB ID", "JOB TITLE", "STAGE", "COUNSELLOR", "ADDED BY",
+      "INTERVIEW DATE", "FOLLOW-UP DATE", "PASSPORT EXPIRY", "ACTIONS",
+    ]
     : [
-        "S.NO", "APPLICATION ID", "CANDIDATE NAME",
-        "MOBILE", "JOB ID", "JOB TITLE", "STAGE", "COUNSELLOR", "ACTIONS",
-      ];
+      "S.NO", "APPLICATION ID", "CANDIDATE NAME",
+      "MOBILE", "JOB ID", "JOB TITLE", "STAGE", "COUNSELLOR", "ACTIONS",
+    ];
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -82,18 +62,16 @@ export default function CandidateTable({
 
       <div className="overflow-x-auto">
         <table
-          className={`w-full border-collapse text-left ${
-            canViewSensitive ? "min-w-[3800px]" : "min-w-[920px]"
-          }`}
+          className={`w-full border-collapse text-left ${canViewSensitive ? "min-w-[1320px]" : "min-w-[920px]"
+            }`}
         >
           <thead className="bg-slate-50">
             <tr>
               {headings.map((heading) => (
                 <th
                   key={heading}
-                  className={`whitespace-nowrap border-b border-slate-100 px-3 py-3 text-[10px] font-extrabold tracking-wider text-slate-600 first:pl-5 ${
-                    heading === "ACTIONS" ? "pr-5 text-right" : ""
-                  }`}
+                  className={`whitespace-nowrap border-b border-slate-100 px-3 py-3 text-[10px] font-extrabold tracking-wider text-slate-600 first:pl-5 ${heading === "ACTIONS" ? "pr-5 text-right" : ""
+                    }`}
                 >
                   {heading}
                 </th>
@@ -143,27 +121,9 @@ export default function CandidateTable({
                       {candidate.name}
                     </button>
                   </td>
-                  {canViewSensitive && (
-                    <td className="max-w-40 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.father_name || ""}>
-                      {candidate.father_name || "—"}
-                    </td>
-                  )}
                   <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
                     {candidate.mobile || "—"}
                   </td>
-                  {canViewSensitive && (
-                    <>
-                      <td className="max-w-48 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.email || ""}>
-                        {candidate.email || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {formatDate(candidate.date_of_birth)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.gender || "—"}
-                      </td>
-                    </>
-                  )}
                   <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
                     {candidate.job_id}
                   </td>
@@ -172,9 +132,8 @@ export default function CandidateTable({
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5">
                     <span
-                      className={`rounded-md px-2 py-1.5 text-[10px] font-semibold ${
-                        STAGE_COLORS[candidate.stage] ?? "bg-slate-100 text-slate-600"
-                      }`}
+                      className={`rounded-md px-2 py-1.5 text-[10px] font-semibold ${STAGE_COLORS[candidate.stage] ?? "bg-slate-100 text-slate-600"
+                        }`}
                     >
                       {candidate.stage}
                     </span>
@@ -185,7 +144,7 @@ export default function CandidateTable({
                   {canViewSensitive && (
                     <>
                       <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.assigned_to?.emp_id || "—"}
+                        {candidate.created_by?.name || "—"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
                         {formatDate(candidate.interview_date)}
@@ -193,83 +152,8 @@ export default function CandidateTable({
                       <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
                         {formatDate(candidate.follow_up_date)}
                       </td>
-                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.experience || ""}>
-                        {candidate.experience || "—"}
-                      </td>
-                      <td className="max-w-40 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.qualification || ""}>
-                        {candidate.qualification || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs uppercase text-slate-600">
-                        {candidate.passport_number?.toUpperCase() || "—"}
-                      </td>
                       <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
                         {formatDate(candidate.passport_expiry)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs uppercase text-slate-600">
-                        {candidate.pan_number?.toUpperCase() || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.aadhar_number || "—"}
-                      </td>
-                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.current_location || ""}>
-                        {candidate.current_location || "—"}
-                      </td>
-                      <td className="max-w-48 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.address || ""}>
-                        {candidate.address || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.marital_status || "—"}
-                      </td>
-                      <td className="max-w-40 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.overseas_experience || ""}>
-                        {candidate.overseas_experience || "—"}
-                      </td>
-                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.languages || ""}>
-                        {candidate.languages || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.expected_salary || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {formatDate(candidate.available_from)}
-                      </td>
-                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.emergency_name || ""}>
-                        {candidate.emergency_name || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.emergency_mobile || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.referred_by?.type || "—"}
-                      </td>
-                      <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.referred_by?.name || ""}>
-                        {candidate.referred_by?.name || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.referred_by?.referrer_id || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {formatDate(candidate.referred_by?.referred_at)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.created_by?.name || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {candidate.created_by?.emp_id || "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {formatDate(candidate.created_at)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {formatDate(candidate.consent_at)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
-                        {formatDocuments(candidate.documents)}
-                      </td>
-                      <td className="max-w-44 truncate px-3 py-3.5 text-xs text-slate-600" title={formatHistory(candidate.history)}>
-                        {formatHistory(candidate.history)}
-                      </td>
-                      <td className="max-w-48 truncate px-3 py-3.5 text-xs text-slate-600" title={candidate.notes || ""}>
-                        {candidate.notes || "—"}
                       </td>
                     </>
                   )}
@@ -332,4 +216,3 @@ export default function CandidateTable({
     </>
   );
 }
-

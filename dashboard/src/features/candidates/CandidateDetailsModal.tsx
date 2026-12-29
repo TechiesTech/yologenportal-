@@ -7,6 +7,7 @@ import type {
   CandidateStage,
   CandidateStageInput,
   Employee,
+  Job,
   Profile,
 } from "../../shared/types";
 import { ApiValidationError, candidateApi } from "./candidateApi";
@@ -35,7 +36,7 @@ const NEXT_STEP_GUIDANCE: Record<string, string> = {
   "Documents Pending": "Step 5 (Counsellor): Upload and verify all 7 required documents before Documents Verified.",
   "Documents Verified": "Step 6 (Counsellor): Schedule an interview date and move to Interview.",
   Interview: "Step 6 (Counsellor): Record interview outcome and move to Selected.",
-  Selected: "Step 6 (Counsellor): Ensure passport number & expiry are saved before Visa Processing.",
+  Selected: "Step 6 (Counsellor): Ensure passport number & expiry (valid for 180+ days) are saved before Visa Processing.",
   "Visa Processing": "Step 6 (Counsellor): Mark as Joined once candidate starts.",
   Joined: "Process complete — Candidate has joined.",
   Rejected: "Closed — Candidate application was rejected.",
@@ -119,6 +120,7 @@ export default function CandidateDetailsModal({
   notify,
 }: Props) {
   const [candidate, setCandidate] = useState<Candidate | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
   const [counsellors, setCounsellors] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
@@ -126,7 +128,6 @@ export default function CandidateDetailsModal({
   const [details, setDetails] = useState<DetailValues>(INITIAL_DETAILS);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [interviewDate, setInterviewDate] = useState("");
-  const [stageNotes, setStageNotes] = useState("");
   const [followUpDate, setFollowUpDate] = useState("");
   const [assignee, setAssignee] = useState("");
   const [reviewingDoc, setReviewingDoc] = useState<CandidateDocumentType | null>(null);
@@ -142,6 +143,9 @@ export default function CandidateDetailsModal({
     try {
       const result = await candidateApi.getCandidate(applicationId);
       setCandidate(result);
+      if (result.job_id) {
+        candidateApi.getJob(result.job_id).then(setJob).catch(() => setJob(null));
+      }
       setDetails({
         father_name: result.father_name ?? "",
         passport_number: (result.passport_number ?? "").toUpperCase(),
@@ -319,12 +323,14 @@ export default function CandidateDetailsModal({
     );
   }
 
+  const isAdmin = profile.role === "admin";
   const isEmployee = profile.role === "employee";
-  const canManage = profile.role === "admin" || profile.role === "counsellor";
+  const canManage = isAdmin || profile.role === "counsellor";
   const consentRecorded = !!candidate?.consent_at;
   const currentStage = candidate?.stage ?? "";
   const currentStageIndex = PIPELINE_STAGES.indexOf(currentStage as CandidateStage);
   const isClosedExit = currentStage === "Rejected" || currentStage === "Withdrawn";
+  const isClosed = isClosedExit || currentStage === "Joined";
   const nextStage =
     currentStageIndex >= 0 && currentStageIndex < PIPELINE_STAGES.length - 1
       ? PIPELINE_STAGES[currentStageIndex + 1]
@@ -332,12 +338,45 @@ export default function CandidateDetailsModal({
   const activeStep = selectedStep || nextStage || currentStage;
   const guidanceText = NEXT_STEP_GUIDANCE[currentStage] ?? "";
 
+  const NEXT_STAGE_MAP: Record<string, string[]> = {
+    Assigned: ["Profile Confirmed"],
+    "Profile Confirmed": ["Documents Pending", "Documents Verified"],
+    "Documents Pending": ["Documents Verified"],
+    "Documents Verified": ["Interview"],
+    Interview: ["Interview", "Selected"],
+    Selected: ["Visa Processing"],
+    "Visa Processing": ["Joined"],
+  };
+  const allowedNext = new Set(NEXT_STAGE_MAP[currentStage] ?? []);
+  if (isAdmin && isClosedExit) allowedNext.add("Profile Confirmed");
+  if (isAdmin && currentStage === "Joined") allowedNext.add("Withdrawn");
+  const seatFilled = job?.left !== undefined && job.left <= 0;
+
   const requiredDocsVerified = REQUIRED_DOCS.every(
     (doc) => candidate?.documents?.[doc]?.status === "Verified",
   );
+  const minPassportExpiry = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 180);
+    return d.toISOString().slice(0, 10);
+  })();
   const hasPassportForVisa = !!(
     (candidate?.passport_number || details.passport_number.trim()) &&
-    (candidate?.passport_expiry || details.passport_expiry.trim())
+    (candidate?.passport_expiry || details.passport_expiry.trim()) >= minPassportExpiry
+  );
+  const formatDateTime = (value?: string) =>
+    value ? new Date(value).toLocaleString() : "—";
+  const timeline = [
+    ...(candidate?.created_at
+      ? [{ action: "Application created", by: candidate?.created_by?.name || "—", at: candidate?.created_at ?? "" }]
+      : []),
+    ...(candidate?.history ?? []),
+  ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  const timelineEnd = timeline.length ? new Date(timeline[timeline.length - 1].at) : new Date();
+  const timelineStart = candidate?.created_at ? new Date(candidate.created_at) : timelineEnd;
+  const totalDays = Math.max(
+    0,
+    Math.ceil((timelineEnd.getTime() - timelineStart.getTime()) / 86400000),
   );
 
   return (
@@ -417,10 +456,141 @@ export default function CandidateDetailsModal({
           </div>
         ) : (
           <>
+            <div className="mb-5 grid gap-5 lg:grid-cols-2">
+              <section className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-xs font-semibold text-slate-800">
+                  Basic details and referred by
+                </h3>
+                <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-slate-50/70 p-3 text-xs sm:grid-cols-3">
+                  {[
+                    ["Candidate name", candidate.name],
+                    ["Father name", candidate.father_name],
+                    ["Mobile", candidate.mobile],
+                    ["Email", candidate.email],
+                    ["Date of birth", candidate.date_of_birth],
+                    ["Gender", candidate.gender],
+                    ["Experience", candidate.experience],
+                    ["Qualification", candidate.qualification],
+                    ["Referred by", candidate.referred_by?.type],
+                    ["Referrer name", candidate.referred_by?.name],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <span className="block text-[10px] text-slate-500">{label}</span>
+                      <strong className="mt-0.5 block break-words text-xs font-semibold text-slate-800">
+                        {value || "—"}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-xs font-semibold text-slate-800">
+                  Consent date and remaining details
+                </h3>
+                <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-slate-50/70 p-3 text-xs sm:grid-cols-3">
+                  <div>
+                    <span className="block text-[10px] text-slate-500">Consent date</span>
+                    <strong className="mt-0.5 block text-xs font-semibold text-slate-800">
+                      {formatDateTime(candidate.consent_at)}
+                    </strong>
+                  </div>
+                  {[
+                    ["Passport number", candidate.passport_number],
+                    ["Passport expiry", candidate.passport_expiry],
+                    ["PAN number", candidate.pan_number],
+                    ["Aadhaar number", candidate.aadhar_number],
+                    ["Current location", candidate.current_location],
+                    ["Address", candidate.address],
+                    ["Marital status", candidate.marital_status],
+                    ["Emergency contact", candidate.emergency_name],
+                    ["Emergency mobile", candidate.emergency_mobile],
+                    ["Overseas experience", candidate.overseas_experience],
+                    ["Languages", candidate.languages],
+                    ["Expected salary", candidate.expected_salary],
+                    ["Available from", candidate.available_from],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <span className="block text-[10px] text-slate-500">{label}</span>
+                      <strong className="mt-0.5 block break-words text-xs font-semibold text-slate-800">
+                        {value || "—"}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <section className="mb-5 rounded-xl border border-slate-200 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-slate-800">Documents</h3>
+                <span className="text-[10px] text-slate-500">Read-only overview</span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {DOCUMENT_LIST.map(({ type, label, required }) => {
+                  const doc = candidate.documents?.[type];
+                  return (
+                    <div
+                      key={type}
+                      className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2.5"
+                    >
+                      <FileText className="shrink-0 text-slate-400" size={15} />
+                      <div className="min-w-0 flex-1">
+                        <strong className="block truncate text-[11px] font-semibold text-slate-700">
+                          {label}{required ? " *" : ""}
+                        </strong>
+                        <span className={`mt-0.5 block text-[10px] ${doc?.status === "Verified" ? "text-emerald-700" : doc?.status === "Rejected" ? "text-rose-700" : "text-slate-500"}`}>
+                          {doc?.status ?? "Not uploaded"}
+                        </span>
+                        {doc && (
+                          <span className="mt-0.5 block text-[9px] text-slate-500">
+                            {doc.uploaded_by || "—"} · {formatDateTime(doc.uploaded_at)}
+                          </span>
+                        )}
+                      </div>
+                      {doc && (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:text-purple-700 disabled:opacity-50"
+                          title={`View ${label}`}
+                          disabled={working}
+                          onClick={() => void openDocumentBlob(type)}
+                        >
+                          <Eye size={13} />
+                          View
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="mb-5 rounded-xl border border-slate-200 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-slate-800">Timeline</h3>
+                <span className="text-[10px] font-semibold text-slate-500">Total days: {totalDays}</span>
+              </div>
+              {timeline.length ? (
+                <ol className="grid gap-2 sm:grid-cols-2">
+                  {timeline.map((entry, index) => (
+                    <li key={`${entry.at}-${entry.action}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2">
+                      <strong className="block text-[10px] font-medium text-slate-700">{entry.action}</strong>
+                      <span className="mt-1 block text-[9px] text-slate-500">
+                        {formatDateTime(entry.at)} · {entry.by || "—"}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-[10px] text-slate-500">No timeline activity recorded.</p>
+              )}
+            </section>
+
             <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Recruitment progress (click any stage)
+                  Recruitment progress (select an allowed next stage)
                 </span>
               </div>
 
@@ -431,34 +601,36 @@ export default function CandidateDetailsModal({
                     const isCurrent = currentStageIndex === index;
                     const isNext = currentStageIndex >= 0 && currentStageIndex + 1 === index;
                     const isFocused = activeStep === step;
+                    const isAllowed = canManage && allowedNext.has(step);
                     return (
                       <li key={step} className="flex flex-1 items-center last:flex-none">
                         <button
                           type="button"
-                          onClick={() => setSelectedStep(step)}
-                          className={`flex flex-col items-center rounded-lg px-1.5 py-1 text-center transition ${isFocused ? "bg-white shadow-sm ring-1 ring-purple-300" : "hover:bg-white/70"
+                          disabled={!isAllowed}
+                          onClick={() => isAllowed && setSelectedStep(step)}
+                          className={`flex flex-col items-center rounded-lg px-1.5 py-1 text-center transition disabled:cursor-default ${isFocused ? "bg-white shadow-sm ring-1 ring-purple-300" : isAllowed ? "hover:bg-white/70" : ""
                             }`}
                         >
                           <span
                             className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold transition ${isDone
-                                ? "bg-emerald-600 text-white"
-                                : isCurrent
-                                  ? "bg-purple-700 text-white ring-4 ring-purple-100"
-                                  : isNext
-                                    ? "border-2 border-purple-400 bg-purple-50 text-purple-700"
-                                    : "border border-slate-300 bg-white text-slate-400"
+                              ? "bg-emerald-600 text-white"
+                              : isCurrent
+                                ? "bg-purple-700 text-white ring-4 ring-purple-100"
+                                : isNext
+                                  ? "border-2 border-purple-400 bg-purple-50 text-purple-700"
+                                  : "border border-slate-300 bg-white text-slate-400"
                               }`}
                           >
                             {isDone ? <Check size={12} /> : index + 1}
                           </span>
                           <span
                             className={`mt-1.5 whitespace-nowrap text-[10px] ${isCurrent
-                                ? "font-bold text-purple-800"
-                                : isDone
-                                  ? "font-semibold text-emerald-700"
-                                  : isNext
-                                    ? "font-semibold text-purple-700"
-                                    : "text-slate-400"
+                              ? "font-bold text-purple-800"
+                              : isDone
+                                ? "font-semibold text-emerald-700"
+                                : isNext
+                                  ? "font-semibold text-purple-700"
+                                  : "text-slate-400"
                               }`}
                           >
                             {step}
@@ -632,14 +804,14 @@ export default function CandidateDetailsModal({
                   >
                     {working ? "Saving…" : "Save candidate details"}
                   </button>
-                  {currentStage !== "Profile Confirmed" && (
+                  {allowedNext.has("Profile Confirmed") && (
                     <button
                       type="button"
                       className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
                       disabled={!candidate.assigned_to || working}
                       onClick={saveAndConfirmProfile}
                     >
-                      Mark Profile Confirmed
+                      {isClosedExit ? "Reopen to Profile Confirmed" : "Mark Profile Confirmed"}
                     </button>
                   )}
                 </div>
@@ -701,10 +873,10 @@ export default function CandidateDetailsModal({
                           </strong>
                           <span
                             className={`mt-0.5 block text-[10px] ${doc?.status === "Verified"
-                                ? "text-emerald-700"
-                                : doc?.status === "Rejected"
-                                  ? "text-rose-700"
-                                  : "text-slate-500"
+                              ? "text-emerald-700"
+                              : doc?.status === "Rejected"
+                                ? "text-rose-700"
+                                : "text-slate-500"
                               }`}
                           >
                             {doc ? `Uploaded (${doc.status})` : "Not uploaded"}
@@ -742,7 +914,7 @@ export default function CandidateDetailsModal({
                   })}
                 </div>
 
-                {currentStage !== "Documents Pending" && (
+                {allowedNext.has("Documents Pending") && (
                   <div className="mt-4 flex justify-end">
                     <button
                       type="button"
@@ -813,10 +985,10 @@ export default function CandidateDetailsModal({
                           </strong>
                           <span
                             className={`mt-0.5 block text-[10px] ${doc?.status === "Verified"
-                                ? "text-emerald-700"
-                                : doc?.status === "Rejected"
-                                  ? "text-rose-700"
-                                  : "text-slate-500"
+                              ? "text-emerald-700"
+                              : doc?.status === "Rejected"
+                                ? "text-rose-700"
+                                : "text-slate-500"
                               }`}
                           >
                             {doc?.status ?? "Not uploaded"}
@@ -929,7 +1101,7 @@ export default function CandidateDetailsModal({
                   </form>
                 )}
 
-                {currentStage !== "Documents Verified" && (
+                {allowedNext.has("Documents Verified") && (
                   <div className="mt-4 flex justify-end">
                     <button
                       type="button"
@@ -976,7 +1148,6 @@ export default function CandidateDetailsModal({
                         return candidateApi.changeStage(applicationId, {
                           stage: targetStage,
                           interview_date: targetStage === "Interview" ? interviewDate : undefined,
-                          notes: stageNotes.trim() || undefined,
                         });
                       }, `Moved to ${activeStep}`);
                     }}
@@ -996,10 +1167,20 @@ export default function CandidateDetailsModal({
                         />
                       </label>
                     )}
+                    {activeStep === "Selected" && (
+                      <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+                        Seats left:{" "}
+                        {seatFilled ? (
+                          <strong className="text-rose-700">Filled (0 seats left)</strong>
+                        ) : (
+                          <strong className="text-emerald-700">{job?.left ?? job?.remaining ?? "—"}</strong>
+                        )}
+                      </div>
+                    )}
                     {activeStep === "Visa Processing" && (
                       <div className="mt-3 space-y-2 rounded-lg bg-slate-50 p-3">
                         <p className="text-[11px] font-medium text-slate-700">
-                          Passport number and expiry are required before Visa Processing.
+                          Passport number and expiry (valid for 180+ more days) are required before Visa Processing.
                         </p>
                         <div className="grid gap-2 sm:grid-cols-2">
                           <label className="block text-[11px] font-semibold text-slate-600">
@@ -1025,16 +1206,7 @@ export default function CandidateDetailsModal({
                         </div>
                       </div>
                     )}
-                    <label className="mt-3 block text-xs font-semibold text-slate-600">
-                      Stage notes
-                      <textarea
-                        className={`${inputClass} min-h-16 resize-y`}
-                        maxLength={500}
-                        value={stageNotes}
-                        onChange={(e) => setStageNotes(e.target.value)}
-                      />
-                    </label>
-                    {!isClosedExit && currentStage !== activeStep && (
+                    {!isClosedExit && allowedNext.has(activeStep) && (
                       <button
                         type="submit"
                         className="mt-3 rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
@@ -1042,10 +1214,11 @@ export default function CandidateDetailsModal({
                           !candidate.assigned_to ||
                           working ||
                           (activeStep === "Interview" && !interviewDate) ||
+                          (activeStep === "Selected" && seatFilled) ||
                           (activeStep === "Visa Processing" && !hasPassportForVisa)
                         }
                       >
-                        {working ? "Saving…" : `Move to ${activeStep}`}
+                        {working ? "Saving…" : activeStep === "Selected" && seatFilled ? "Filled (No vacancy left)" : `Move to ${activeStep}`}
                       </button>
                     )}
                     {currentStage === "Joined" && activeStep === "Joined" && (
@@ -1093,7 +1266,7 @@ export default function CandidateDetailsModal({
                 </div>
               )}
 
-            {canManage && !isClosedExit && (
+            {canManage && (!isClosed || (isAdmin && allowedNext.has("Withdrawn")) || (isAdmin && isClosedExit)) && (
               <div className="mb-5 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3">
                 {confirmExit ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1128,22 +1301,51 @@ export default function CandidateDetailsModal({
                 ) : (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                        disabled={!candidate.assigned_to || working}
-                        onClick={() => setConfirmExit("Rejected")}
-                      >
-                        Mark Rejected
-                      </button>
-                      <button
-                        type="button"
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                        disabled={!candidate.assigned_to || working}
-                        onClick={() => setConfirmExit("Withdrawn")}
-                      >
-                        Mark Withdrawn
-                      </button>
+                      {!isClosed && (
+                        <>
+                          <button
+                            type="button"
+                            className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                            disabled={!candidate.assigned_to || working}
+                            onClick={() => setConfirmExit("Rejected")}
+                          >
+                            Mark Rejected
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                            disabled={!candidate.assigned_to || working}
+                            onClick={() => setConfirmExit("Withdrawn")}
+                          >
+                            Mark Withdrawn
+                          </button>
+                        </>
+                      )}
+                      {isAdmin && currentStage === "Joined" && (
+                        <button
+                          type="button"
+                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                          disabled={working}
+                          onClick={() => setConfirmExit("Withdrawn")}
+                        >
+                          Mark Withdrawn (Free seat)
+                        </button>
+                      )}
+                      {isAdmin && isClosedExit && (
+                        <button
+                          type="button"
+                          className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-[11px] font-semibold text-purple-800 hover:bg-purple-100 disabled:opacity-50"
+                          disabled={working}
+                          onClick={() =>
+                            void runAction(
+                              () => candidateApi.changeStage(applicationId, { stage: "Profile Confirmed" }),
+                              "Reopened to Profile Confirmed",
+                            )
+                          }
+                        >
+                          Reopen to Profile Confirmed
+                        </button>
+                      )}
                     </div>
                     {nextStage && activeStep === currentStage && (
                       <button

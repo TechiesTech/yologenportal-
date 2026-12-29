@@ -3,9 +3,19 @@ from datetime import datetime, timezone
 from pymongo import ReturnDocument
 
 ADMIN_HIDDEN = {
-    "_id": 0, "dedupe_key": 0, "sourcing_partner_id": 0, "updated_by": 0}
+    "_id": 0, "dedupe_key": 0, "sourcing_partner_id": 0, "updated_by": 0,
+    "seats": 0}
 STAFF_HIDDEN = {**ADMIN_HIDDEN, "client": 0, "sourcing_partner": 0,
                 "arranged_by": 0, "source": 0}
+COUNTS = [
+    {"$lookup": {"from": "candidates", "localField": "job_id",
+                 "foreignField": "job_id",
+                 "pipeline": [{"$count": "n"}], "as": "applied"}},
+    {"$addFields": {"filled": {"$size": {"$ifNull": ["$seats", []]}}}},
+    {"$addFields": {
+        "applied": {"$ifNull": [{"$first": "$applied.n"}, 0]},
+        "left": {"$subtract": ["$remaining", "$filled"]}}},
+]
 
 
 class JobRepository:
@@ -33,8 +43,22 @@ class JobRepository:
         return await self.jobs.find_one(query)
 
     async def get(self, job_id: str, is_admin: bool):
-        hidden = ADMIN_HIDDEN if is_admin else STAFF_HIDDEN
-        return await self.jobs.find_one({"job_id": job_id}, hidden)
+        cursor = await self.jobs.aggregate([
+            {"$match": {"job_id": job_id}}, *COUNTS,
+            {"$project": ADMIN_HIDDEN if is_admin else STAFF_HIDDEN}])
+        rows = await cursor.to_list(length=1)
+        return rows[0] if rows else None
+
+    async def take_seat(self, job_id: str, application_id: str) -> bool:
+        result = await self.jobs.update_one(
+            {"job_id": job_id, "status": "Open", "$expr": {"$lt": [
+                {"$size": {"$ifNull": ["$seats", []]}}, "$remaining"]}},
+            {"$addToSet": {"seats": application_id}})
+        return result.modified_count == 1
+
+    async def release_seat(self, job_id: str, application_id: str):
+        await self.jobs.update_one(
+            {"job_id": job_id}, {"$pull": {"seats": application_id}})
 
     async def find_all(self):
         return await self.jobs.find().sort("job_id", 1).to_list()
@@ -53,7 +77,7 @@ class JobRepository:
             {"$sort": {"created_at": -1, "_id": -1}},
             {"$facet": {
                 "items": [
-                    {"$skip": skip}, {"$limit": limit},
+                    {"$skip": skip}, {"$limit": limit}, *COUNTS,
                     {"$project": ADMIN_HIDDEN if is_admin else STAFF_HIDDEN}],
                 "total": [{"$count": "count"}]}},
         ])

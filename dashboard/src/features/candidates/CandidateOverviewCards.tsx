@@ -28,10 +28,13 @@ export default function CandidateOverviewCards({
         ? { label: "Newly assigned", value: overview?.newly_assigned }
         : { label: "Follow-ups due", value: overview?.follow_up_due },
   ];
+  if (isAdmin && overview?.unassigned !== undefined) {
+    cards.push({ label: "Unassigned queue", value: overview.unassigned });
+  }
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4 sm:grid-cols-4 sm:px-6">
+      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4 sm:grid-cols-4 sm:px-6 lg:grid-cols-5">
         {cards.map((item) => (
           <article
             key={item.label}
@@ -45,11 +48,12 @@ export default function CandidateOverviewCards({
             </strong>
           </article>
         ))}
+
       </div>
 
       {overview && (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3 sm:px-6">
-          {overview.by_stage?.map((item) => (
+          {overview.by_stage?.filter((item) => item._id !== "Joined").map((item) => (
             <button
               key={item._id}
               type="button"
@@ -63,20 +67,6 @@ export default function CandidateOverviewCards({
               {item._id}: {item.n}
             </button>
           ))}
-
-          {isAdmin && overview.unassigned !== undefined && (
-            <button
-              type="button"
-              onClick={() => onQuickFilter("unassigned", !filters.unassigned)}
-              className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
-                filters.unassigned
-                  ? "bg-amber-600 text-white"
-                  : "bg-amber-50 text-amber-800 hover:bg-amber-100"
-              }`}
-            >
-              Unassigned queue: {overview.unassigned}
-            </button>
-          )}
 
           {isCounsellor && overview.newly_assigned !== undefined && (
             <button

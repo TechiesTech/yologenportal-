@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 import unittest
@@ -155,14 +156,29 @@ class FakeUsers:
 
 
 class FakeJobs:
-    def __init__(self, status="Open"):
+    def __init__(self, status="Open", remaining=3):
         self.job = {
-            "job_id": "YGJ2601001", "name": "Engineer", "status": status}
+            "job_id": "YGJ2601001", "name": "Engineer", "status": status,
+            "remaining": remaining, "seats": []}
 
     async def find_one(self, query):
         if self.job.get("job_id") == query.get("job_id"):
             return self.job
         return None
+
+    async def take_seat(self, job_id, application_id):
+        if (self.job.get("job_id") == job_id
+                and self.job.get("status") == "Open"
+                and len(self.job["seats"]) < self.job["remaining"]
+                and application_id not in self.job["seats"]):
+            self.job["seats"].append(application_id)
+            return True
+        return False
+
+    async def release_seat(self, job_id, application_id):
+        if self.job.get("job_id") == job_id:
+            self.job["seats"] = [
+                seat for seat in self.job["seats"] if seat != application_id]
 
 
 class FakeCounters:
@@ -326,9 +342,15 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_admin_list_projects_all_candidate_columns(self):
         await self.service.list_candidates({}, 1, 20, self.admin)
 
-        self.assertEqual(
-            self.candidates.last_projection,
-            {"_id": 0, "created_by.id": 0, "assigned_to.id": 0})
+        expected = {
+            "_id": 0, "assigned_to.name": 1, "created_by.name": 1,
+            "application_id": 1, "name": 1, "mobile": 1,
+            "job_id": 1, "job_name": 1, "stage": 1,
+            "interview_date": 1, "follow_up_date": 1, "passport_expiry": 1,
+        }
+        self.assertEqual(self.candidates.last_projection, expected)
+        self.assertNotIn("aadhar_number", self.candidates.last_projection)
+        self.assertNotIn("pan_number", self.candidates.last_projection)
 
     async def test_country_and_search_filters_are_scoped(self):
         self.candidates.job_id_values = ["YGJ2601001"]
@@ -410,6 +432,8 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_documents_must_be_verified_before_stage_change(self):
         self.candidates.documents.append({
             "application_id": "YGA2601001",
+            "job_id": "YGJ2601001",
+            "stage": "Documents Pending",
             "assigned_to": {"id": "counsellor-1"},
             "documents": {},
         })
@@ -421,6 +445,88 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(raised.exception.status_code, 409)
         self.assertIsNone(self.candidates.last_update)
+
+    async def test_stage_skipping_and_expiring_passport_return_409(self):
+        self.candidates.documents.append({
+            "application_id": "YGA2601001",
+            "job_id": "YGJ2601001",
+            "stage": "Assigned",
+            "assigned_to": {"id": "counsellor-1"},
+            "documents": {
+                doc: {"status": "Verified"} for doc in (
+                    "passport_front", "passport_back", "pan_card",
+                    "aadhar_card", "photo", "resume", "education")
+            },
+            "passport_number": "N1234567",
+            "passport_expiry": (date.today() + timedelta(days=90)).isoformat(),
+        })
+
+        with self.assertRaises(HTTPException) as skipped:
+            await self.service.change_stage(
+                "YGA2601001", StageChange(stage="Selected"), self.counsellor)
+        self.assertEqual(skipped.exception.status_code, 409)
+
+        self.candidates.documents[0]["stage"] = "Selected"
+        with self.assertRaises(HTTPException) as expiring:
+            await self.service.change_stage(
+                "YGA2601001", StageChange(stage="Visa Processing"),
+                self.counsellor)
+        self.assertEqual(expiring.exception.status_code, 409)
+
+    async def test_seat_limit_and_release_on_reject_or_withdraw(self):
+        verified_docs = {
+            doc: {"status": "Verified"} for doc in (
+                "passport_front", "passport_back", "pan_card",
+                "aadhar_card", "photo", "resume", "education")
+        }
+        for idx in range(1, 5):
+            self.candidates.documents.append({
+                "application_id": f"YGA260100{idx}",
+                "job_id": "YGJ2601001",
+                "stage": "Interview",
+                "assigned_to": {"id": "counsellor-1"},
+                "documents": verified_docs,
+                "passport_number": f"N123456{idx}",
+                "passport_expiry": (
+                    date.today() + timedelta(days=365)).isoformat(),
+            })
+
+        results = await asyncio.gather(
+            *(self.service.change_stage(
+                f"YGA260100{idx}", StageChange(stage="Selected"),
+                self.counsellor) for idx in range(1, 5)),
+            return_exceptions=True)
+
+        successes = [r for r in results if isinstance(r, dict)]
+        errors = [r for r in results if isinstance(r, HTTPException)]
+        self.assertEqual(len(successes), 3)
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0].status_code, 409)
+
+        await self.service.change_stage(
+            "YGA2601002", StageChange(stage="Rejected"), self.counsellor)
+        self.assertEqual(len(self.jobs.job["seats"]), 2)
+
+        await self.service.change_stage(
+            "YGA2601004", StageChange(stage="Selected"), self.counsellor)
+        self.assertEqual(len(self.jobs.job["seats"]), 3)
+
+        # Admin can reopen a rejected candidate to Profile Confirmed (without a seat)
+        await self.service.change_stage(
+            "YGA2601002", StageChange(stage="Profile Confirmed"), self.admin)
+        self.assertEqual(self.candidates.documents[1]["stage"], "Profile Confirmed")
+
+        # Admin can mark Joined candidate as Withdrawn, freeing the seat
+        await self.service.change_stage(
+            "YGA2601001", StageChange(stage="Visa Processing"), self.counsellor)
+        await self.service.change_stage(
+            "YGA2601001", StageChange(stage="Joined"), self.counsellor)
+        with self.assertRaises(HTTPException):
+            await self.service.change_stage(
+                "YGA2601001", StageChange(stage="Withdrawn"), self.counsellor)
+        await self.service.change_stage(
+            "YGA2601001", StageChange(stage="Withdrawn"), self.admin)
+        self.assertEqual(len(self.jobs.job["seats"]), 2)
 
     async def test_candidate_document_and_stage_workflow(self):
         result = await self.service.create(self.intake, self.employee)
@@ -447,6 +553,9 @@ class CandidateServiceTests(unittest.IsolatedAsyncioTestCase):
                         application_id, doc_type,
                         DocumentReview(status="Verified"), self.admin)
 
+        await self.service.change_stage(
+            application_id, StageChange(stage="Profile Confirmed"),
+            self.counsellor)
         await self.service.change_stage(
             application_id, StageChange(stage="Documents Verified"),
             self.counsellor)

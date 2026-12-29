@@ -18,6 +18,8 @@ class Candidate(BaseModel):
     referred_by: dict[str, object]
     notes: str | None = None
     stage: str = "New"
+    active: bool = True
+    previous_application_id: str | None = None
     created_by: dict[str, object]
     assigned_to: dict[str, object] | None = None
     documents: dict[str, dict[str, object]] = Field(default_factory=dict)

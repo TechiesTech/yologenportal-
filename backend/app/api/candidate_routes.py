@@ -8,8 +8,8 @@ from app.config.roles import ALL_ROLES
 from app.dependencies.auth_guard import require_role
 from app.dependencies.container import candidate_service
 from app.schemas.candidate_schema import (
-    AssignCounsellor, CandidateDetails, CandidateIntake, DocumentReview,
-    StageChange)
+    AssignCounsellor, CandidateDetails, CandidateIntake, CandidateUpdate,
+    DocumentReview, StageChange)
 from app.validations.candidate_validation import DocType
 
 router = APIRouter(prefix="/api/candidates", tags=["Candidates"])
@@ -79,6 +79,13 @@ async def export(filters=Depends(get_filters), user=Depends(admin_only)):
 async def get_candidate(application_id: AppId, user=Depends(any_role)):
     view = {"_id": 0, "created_by.id": 0, "assigned_to.id": 0}
     return await candidate_service.get_owned(application_id, user, view)
+
+
+@router.patch("/{application_id}")
+async def update_basic(
+        application_id: AppId, data: CandidateUpdate,
+        user=Depends(handlers)):
+    return await candidate_service.update_basic(application_id, data, user)
 
 
 @router.patch("/{application_id}/assign")

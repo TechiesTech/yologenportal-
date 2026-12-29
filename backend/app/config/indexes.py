@@ -57,10 +57,14 @@ async def create_indexes():
     await db.jobs.create_index([("status", 1), ("created_at", -1)])
     await db.sourcing_partners.create_index("name_key", unique=True)
     await db.candidates.create_index("application_id", unique=True)
-    await db.candidates.create_index("mobile", unique=True)
+    await db.candidates.create_index("job_id")
     await db.candidates.create_index(
-        "passport_number", unique=True,
-        partialFilterExpression={"passport_number": {"$type": "string"}})
+        "mobile", unique=True, name="active_mobile",
+        partialFilterExpression={"active": True})
+    await db.candidates.create_index(
+        "passport_number", unique=True, name="active_passport",
+        partialFilterExpression={
+            "active": True, "passport_number": {"$type": "string"}})
     await db.candidates.create_index(
         [("assigned_to.id", 1), ("created_at", -1)])
     await db.candidates.create_index(

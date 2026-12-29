@@ -78,13 +78,25 @@ class StageChange(BaseModel):
 
     stage: Stage
     interview_date: SheetDate = None
-    notes: OptionalText = None
 
     @model_validator(mode="after")
     def check_interview(self):
         if self.stage == "Interview" and not self.interview_date:
             raise ValueError("Interview date is required")
         return self
+
+
+class CandidateUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name | None = None
+    father_name: Name | None = None
+    mobile: Mobile | None = None
+    email: Email | None = None
+    date_of_birth: BirthDate | None = None
+    gender: CandidateGender | None = None
+    experience: RequiredText | None = None
+    qualification: RequiredText | None = None
 
 
 class DocumentReview(BaseModel):

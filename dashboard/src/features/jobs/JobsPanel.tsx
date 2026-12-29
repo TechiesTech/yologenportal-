@@ -241,11 +241,11 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
 
       {error && <div className="m-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}<button className="font-semibold underline" onClick={() => void load()}>Try again</button></div>}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1450px] border-collapse text-left">
-          <thead className="bg-slate-50"><tr>{["S.NO", "JOB ID", "JOB TITLE", "CATEGORY", "COUNTRY", "LOCATION", "SALARY", "CURRENCY", "VACANCIES", ...(isAdmin ? ["SOURCING PARTNER", "STATUS"] : ["STATUS"]), "EXPERIENCE", "QUALIFICATION", "ACTIONS"].map((heading) => <th key={heading} className={`border-b border-slate-100 px-3 py-3 text-[10px] font-extrabold tracking-wider text-slate-600 first:pl-5 ${heading === "ACTIONS" ? "text-right" : ""}`}>{heading}</th>)}</tr></thead>
+        <table className="w-full min-w-[1650px] border-collapse text-left">
+          <thead className="bg-slate-50"><tr>{["S.NO", "JOB ID", "JOB TITLE", "CATEGORY", "COUNTRY", "LOCATION", "SALARY", "CURRENCY", "VACANCIES", "APPLIED", "FILLED", "LEFT", ...(isAdmin ? ["SOURCING PARTNER", "STATUS"] : ["STATUS"]), "EXPERIENCE", "QUALIFICATION", "ACTIONS"].map((heading) => <th key={heading} className={`border-b border-slate-100 px-3 py-3 text-[10px] font-extrabold tracking-wider text-slate-600 first:pl-5 ${heading === "ACTIONS" ? "text-right" : ""}`}>{heading}</th>)}</tr></thead>
           <tbody>
-            {loading ? <tr><td colSpan={isAdmin ? 14 : 13} className="h-36 text-center text-xs text-slate-500"><LoaderCircle className="mr-2 inline animate-spin" size={17} />Loading opportunities…</td></tr> :
-              items.length === 0 ? <tr><td colSpan={isAdmin ? 14 : 13} className="h-36 text-center text-xs text-slate-500">{filtersActive ? "No listings match these filters." : "No job listings yet."}{isAdmin && !filtersActive && <button className="ml-2 font-semibold text-purple-700 hover:underline" onClick={() => setEditor("new")}>Create your first listing</button>}</td></tr> :
+            {loading ? <tr><td colSpan={isAdmin ? 17 : 16} className="h-36 text-center text-xs text-slate-500"><LoaderCircle className="mr-2 inline animate-spin" size={17} />Loading opportunities…</td></tr> :
+              items.length === 0 ? <tr><td colSpan={isAdmin ? 17 : 16} className="h-36 text-center text-xs text-slate-500">{filtersActive ? "No listings match these filters." : "No job listings yet."}{isAdmin && !filtersActive && <button className="ml-2 font-semibold text-purple-700 hover:underline" onClick={() => setEditor("new")}>Create your first listing</button>}</td></tr> :
                 items.map((job, index) => (
                   <tr className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70" key={job.job_id}>
                     <td className="px-3 py-3.5 pl-5 text-[10px] text-slate-500">{(page - 1) * pageSize + index + 1}</td>
@@ -257,6 +257,9 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
                     <td className="px-3 py-3.5 text-xs text-slate-600">{job.salary}</td>
                     <td className="px-3 py-3.5 text-xs text-slate-600">{job.currency}</td>
                     <td className="px-3 py-3.5 text-xs text-slate-600">{job.vacancy}</td>
+                    <td className="px-3 py-3.5 text-xs text-slate-600">{job.applied ?? 0}</td>
+                    <td className="px-3 py-3.5 text-xs text-slate-600">{job.filled ?? 0}</td>
+                    <td className="px-3 py-3.5 text-xs">{job.left !== undefined && job.left <= 0 ? <span className="rounded-md bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">Filled</span> : <span className="font-semibold text-emerald-700">{job.left ?? job.remaining ?? "—"}</span>}</td>
                     {isAdmin && <td className="max-w-40 truncate px-3 py-3.5 text-xs text-slate-600">{job.sourcing_partner}</td>}
                     <td className="px-3 py-3.5">{isAdmin ? <select className={`rounded-md border-0 px-2 py-1.5 text-[10px] font-semibold outline-none ${badgeStyle[job.status]}`} aria-label={`Status for ${job.name}`} value={job.status} onChange={(event) => void updateStatus(job, event.target.value as JobStatus)}>{statuses.map((item) => <option key={item}>{item}</option>)}</select> : <span className={`rounded-md px-2 py-1.5 text-[10px] font-semibold ${badgeStyle[job.status]}`}>{job.status}</span>}</td>
                     <td className="max-w-36 truncate px-3 py-3.5 text-xs text-slate-600">{job.experience}</td>
@@ -325,6 +328,9 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
             { label: "Currency", value: detail.currency, requirement: "Required" },
             { label: "Vacancies", value: String(detail.vacancy), requirement: "Required" },
             { label: "Remaining vacancies", value: detail.remaining === undefined ? "Not provided" : String(detail.remaining), requirement: "Optional" },
+            { label: "Applied candidates", value: String(detail.applied ?? 0), requirement: "System" },
+            { label: "Seats filled", value: String(detail.filled ?? 0), requirement: "System" },
+            { label: "Seats left", value: detail.left !== undefined && detail.left <= 0 ? "Filled" : String(detail.left ?? detail.remaining ?? "—"), requirement: "System" },
             { label: "Sourcing partner", value: detail.sourcing_partner || "Not provided", requirement: "Required" },
             { label: "Experience", value: detail.experience, requirement: "Required" },
             { label: "Qualification", value: detail.qualification, requirement: "Required" },

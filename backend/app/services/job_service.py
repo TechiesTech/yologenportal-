@@ -136,6 +136,9 @@ class JobService:
                 if data.remaining is None:
                     document["remaining"] = min(
                         existing["remaining"], data.vacancy)
+                new_remaining = document.get("remaining", existing["remaining"])
+                if new_remaining < len(existing.get("seats", [])):
+                    raise HTTPException(409, "Seats already filled exceed this")
                 await self.jobs.update(existing["job_id"], document)
                 return {"job_id": existing["job_id"], "action": "updated"}
 
@@ -196,7 +199,9 @@ class JobService:
                 "_id": "$country", "count": {"$sum": 1}}}],
             "vacancies": [open_only, {"$group": {
                 "_id": None, "total": {"$sum": "$vacancy"},
-                "remaining": {"$sum": "$remaining"}}}],
+                "remaining": {"$sum": {"$subtract": [
+                    "$remaining",
+                    {"$size": {"$ifNull": ["$seats", []]}}]}}}}],
             "closing_in_7_days": [
                 open_only,
                 {"$match": {"deadline": {

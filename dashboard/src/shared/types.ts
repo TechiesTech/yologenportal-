@@ -64,6 +64,9 @@ export interface Job {
   benefits?: string;
   preference?: string;
   remaining?: number;
+  applied?: number;
+  filled?: number;
+  left?: number;
   experience: string;
   qualification: string;
   age_limit?: string;
@@ -226,7 +229,6 @@ export interface CandidateDetailsInput {
 export interface CandidateStageInput {
   stage: Exclude<CandidateStage, "New" | "Assigned">;
   interview_date?: string | null;
-  notes?: string | null;
 }
 
 export interface CandidateDocumentReviewInput {
