@@ -1,11 +1,19 @@
+import type { CandidateFilters, CandidateOverview, UserRole } from "../../shared/types";
 import { STAGE_COLORS } from "./candidateConstants";
+
+interface Props {
+  overview: CandidateOverview | null;
+  role: UserRole;
+  filters: CandidateFilters;
+  onQuickFilter: <K extends keyof CandidateFilters>(key: K, value: CandidateFilters[K]) => void;
+}
 
 export default function CandidateOverviewCards({
   overview,
   role,
   filters,
   onQuickFilter,
-}) {
+}: Props) {
   const isAdmin = role === "admin";
   const isCounsellor = role === "counsellor";
   const isEmployee = role === "employee";

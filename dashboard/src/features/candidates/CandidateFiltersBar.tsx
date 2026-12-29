@@ -1,6 +1,24 @@
 import { useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
+import type {
+  CandidateFilterOptions,
+  CandidateFilters,
+  Employee,
+  UserRole,
+} from "../../shared/types";
 import { STAGE_OPTIONS } from "./candidateConstants";
+
+interface Props {
+  role: UserRole;
+  filters: CandidateFilters;
+  searchInput: string;
+  onSearchChange: (value: string) => void;
+  onUpdateFilter: <K extends keyof CandidateFilters>(key: K, value: CandidateFilters[K]) => void;
+  onClear: () => void;
+  options: CandidateFilterOptions;
+  staff: Employee[];
+  filtersActive: boolean;
+}
 
 export default function CandidateFiltersBar({
   role,
@@ -12,18 +30,21 @@ export default function CandidateFiltersBar({
   options,
   staff,
   filtersActive,
-}) {
+}: Props) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const isAdmin = role === "admin";
   const canViewSensitive = role !== "employee";
 
-  const quickFilters = [
+  const quickFilters: Array<{
+    key: "follow_up_due" | "passport_expiring" | "unassigned" | "needs_reassign";
+    label: string;
+  }> = [
     { key: "follow_up_due", label: "Follow-up due" },
     { key: "passport_expiring", label: "Passport expiring" },
     ...(isAdmin
       ? [
-          { key: "unassigned", label: "Unassigned" },
-          { key: "needs_reassign", label: "Needs reassignment" },
+          { key: "unassigned" as const, label: "Unassigned" },
+          { key: "needs_reassign" as const, label: "Needs reassignment" },
         ]
       : []),
   ];

@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Check, ChevronRight, Eye, FileText, LoaderCircle, Upload, X } from "lucide-react";
-import { candidateApi } from "./candidateApi";
+import type {
+  Candidate,
+  CandidateDetailsInput,
+  CandidateDocumentType,
+  CandidateStage,
+  CandidateStageInput,
+  Employee,
+  Profile,
+} from "../../shared/types";
+import { ApiValidationError, candidateApi } from "./candidateApi";
 import {
   ALLOWED_DOC_TYPES,
   DOCUMENT_LIST,
@@ -9,11 +18,21 @@ import {
   REQUIRED_DOCS,
 } from "./candidateConstants";
 
-const NEXT_STEP_GUIDANCE = {
+interface Props {
+  applicationId: string;
+  profile: Profile;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+  notify: (message: string, kind?: "success" | "error") => void;
+}
+
+type DetailValues = Record<keyof Omit<CandidateDetailsInput, "consent">, string>;
+
+const NEXT_STEP_GUIDANCE: Record<string, string> = {
   New: "Step 2 (Admin): Assign an active counsellor.",
   Assigned: "Step 3 (Counsellor): Call candidate, confirm profile & move to Profile Confirmed.",
   "Profile Confirmed": "Step 4 (Counsellor): Save candidate consent & details, then move to Documents Pending.",
-  "Documents Pending": "Step 5 (Counsellor): Upload and verify all 5 required documents before Documents Verified.",
+  "Documents Pending": "Step 5 (Counsellor): Upload and verify all 7 required documents before Documents Verified.",
   "Documents Verified": "Step 6 (Counsellor): Schedule an interview date and move to Interview.",
   Interview: "Step 6 (Counsellor): Record interview outcome and move to Selected.",
   Selected: "Step 6 (Counsellor): Ensure passport number & expiry are saved before Visa Processing.",
@@ -23,7 +42,15 @@ const NEXT_STEP_GUIDANCE = {
   Withdrawn: "Closed — Candidate withdrew application.",
 };
 
-const DETAIL_FIELDS = [
+const DETAIL_FIELDS: Array<{
+  key: keyof DetailValues;
+  label: string;
+  type?: string;
+  pattern?: string;
+  maxLength?: number;
+  placeholder?: string;
+  title?: string;
+}> = [
   { key: "father_name", label: "Father name" },
   {
     key: "passport_number",
@@ -60,7 +87,7 @@ const DETAIL_FIELDS = [
   { key: "available_from", label: "Available from", type: "date" },
 ];
 
-const INITIAL_DETAILS = {
+const INITIAL_DETAILS: DetailValues = {
   father_name: "",
   passport_number: "",
   passport_expiry: "",
@@ -80,7 +107,7 @@ const INITIAL_DETAILS = {
 const inputClass =
   "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-purple-400 focus:ring-4 focus:ring-purple-100";
 
-function dateValue(value) {
+function dateValue(value?: string): string {
   return value ? String(value).slice(0, 10) : "";
 }
 
@@ -90,24 +117,24 @@ export default function CandidateDetailsModal({
   onClose,
   onChanged,
   notify,
-}) {
-  const [candidate, setCandidate] = useState(null);
-  const [counsellors, setCounsellors] = useState([]);
+}: Props) {
+  const [candidate, setCandidate] = useState<Candidate | null>(null);
+  const [counsellors, setCounsellors] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
-  const [details, setDetails] = useState(INITIAL_DETAILS);
+  const [details, setDetails] = useState<DetailValues>(INITIAL_DETAILS);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [interviewDate, setInterviewDate] = useState("");
   const [stageNotes, setStageNotes] = useState("");
   const [followUpDate, setFollowUpDate] = useState("");
   const [assignee, setAssignee] = useState("");
-  const [reviewingDoc, setReviewingDoc] = useState(null);
-  const [reviewStatus, setReviewStatus] = useState("Verified");
+  const [reviewingDoc, setReviewingDoc] = useState<CandidateDocumentType | null>(null);
+  const [reviewStatus, setReviewStatus] = useState<"Verified" | "Rejected">("Verified");
   const [reviewReason, setReviewReason] = useState("");
   const [selectedStep, setSelectedStep] = useState("");
-  const [confirmExit, setConfirmExit] = useState("");
-  const [fieldErrors, setFieldErrors] = useState({});
+  const [confirmExit, setConfirmExit] = useState<"" | "Rejected" | "Withdrawn">("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -147,7 +174,7 @@ export default function CandidateDetailsModal({
   }, [load]);
 
   useEffect(() => {
-    const onKeyDown = (e) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !working) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
@@ -162,7 +189,7 @@ export default function CandidateDetailsModal({
       .then((result) => {
         if (active) setCounsellors(result.items || []);
       })
-      .catch((cause) => {
+      .catch((cause: unknown) => {
         if (active) {
           setError(cause instanceof Error ? cause.message : "Could not load active counsellors");
         }
@@ -172,7 +199,7 @@ export default function CandidateDetailsModal({
     };
   }, [profile.role]);
 
-  async function runAction(action, successMessage) {
+  async function runAction(action: () => Promise<{ message: string }>, successMessage: string) {
     setWorking(true);
     setError("");
     setFieldErrors({});
@@ -184,7 +211,7 @@ export default function CandidateDetailsModal({
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : successMessage;
       setError(message);
-      if (cause && typeof cause === "object" && "fieldErrors" in cause && cause.fieldErrors) {
+      if (cause instanceof ApiValidationError) {
         setFieldErrors(cause.fieldErrors);
       }
       notify(message, "error");
@@ -193,7 +220,7 @@ export default function CandidateDetailsModal({
     }
   }
 
-  function updateDetail(key, value) {
+  function updateDetail(key: keyof DetailValues, value: string) {
     const nextValue =
       key === "passport_number" || key === "pan_number"
         ? value.toUpperCase()
@@ -207,8 +234,8 @@ export default function CandidateDetailsModal({
     });
   }
 
-  function buildDetailsPayload() {
-    const raw = {
+  function buildDetailsPayload(): CandidateDetailsInput {
+    const raw: Record<string, string | boolean> = {
       ...details,
       ...(consentAccepted ? { consent: true } : {}),
     };
@@ -216,10 +243,10 @@ export default function CandidateDetailsModal({
       Object.entries(raw)
         .map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])
         .filter(([, value]) => value !== "" && value !== null && value !== undefined && value !== false),
-    );
+    ) as CandidateDetailsInput;
   }
 
-  function saveDetails(e) {
+  function saveDetails(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     void runAction(
       () => candidateApi.updateDetails(applicationId, buildDetailsPayload()),
@@ -236,7 +263,7 @@ export default function CandidateDetailsModal({
     }, "Profile confirmed");
   }
 
-  function uploadDocument(docType, file) {
+  function uploadDocument(docType: CandidateDocumentType, file?: File) {
     if (!file) return;
     if (!ALLOWED_DOC_TYPES.includes(file.type)) {
       setError("Use PDF, JPG or PNG files only.");
@@ -252,7 +279,7 @@ export default function CandidateDetailsModal({
     );
   }
 
-  async function openDocumentBlob(docType) {
+  async function openDocumentBlob(docType: CandidateDocumentType) {
     setWorking(true);
     setError("");
     try {
@@ -266,7 +293,7 @@ export default function CandidateDetailsModal({
     }
   }
 
-  function submitReview(e) {
+  function submitReview(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!reviewingDoc) return;
     void runAction(
@@ -296,7 +323,7 @@ export default function CandidateDetailsModal({
   const canManage = profile.role === "admin" || profile.role === "counsellor";
   const consentRecorded = !!candidate?.consent_at;
   const currentStage = candidate?.stage ?? "";
-  const currentStageIndex = PIPELINE_STAGES.indexOf(currentStage);
+  const currentStageIndex = PIPELINE_STAGES.indexOf(currentStage as CandidateStage);
   const isClosedExit = currentStage === "Rejected" || currentStage === "Withdrawn";
   const previousStage = currentStageIndex > 0 ? PIPELINE_STAGES[currentStageIndex - 1] : null;
   const nextStage =
@@ -686,7 +713,7 @@ export default function CandidateDetailsModal({
                         <span
                           key={doc.type}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                            ok ? "bg-emerald-100 text-emerald-800" : "bg-white text-slate-600 border border-slate-200"
+                            ok ? "bg-emerald-100 text-emerald-800" : "border border-slate-200 bg-white text-slate-600"
                           }`}
                         >
                           {ok && <Check size={11} />}
@@ -794,7 +821,7 @@ export default function CandidateDetailsModal({
                       <select
                         className={`${inputClass} mt-1`}
                         value={reviewStatus}
-                        onChange={(e) => setReviewStatus(e.target.value)}
+                        onChange={(e) => setReviewStatus(e.target.value as "Verified" | "Rejected")}
                       >
                         <option>Verified</option>
                         <option>Rejected</option>
@@ -881,9 +908,10 @@ export default function CandidateDetailsModal({
                     className="rounded-xl border border-slate-200 p-4"
                     onSubmit={(e) => {
                       e.preventDefault();
+                      const targetStage = activeStep as CandidateStageInput["stage"];
                       void runAction(async () => {
                         if (
-                          activeStep === "Visa Processing" &&
+                          targetStage === "Visa Processing" &&
                           consentAccepted &&
                           details.passport_number.trim() &&
                           details.passport_expiry.trim()
@@ -894,8 +922,8 @@ export default function CandidateDetailsModal({
                           });
                         }
                         return candidateApi.changeStage(applicationId, {
-                          stage: activeStep,
-                          interview_date: activeStep === "Interview" ? interviewDate : undefined,
+                          stage: targetStage,
+                          interview_date: targetStage === "Interview" ? interviewDate : undefined,
                           notes: stageNotes.trim() || undefined,
                         });
                       }, `Moved to ${activeStep}`);

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDownToLine, CirclePlus } from "lucide-react";
+import type {
+  Candidate,
+  CandidateFilterOptions,
+  CandidateFilters,
+  CandidateOverview,
+  CandidateSummary,
+  Employee,
+  Profile,
+} from "../../shared/types";
 import { candidateApi } from "./candidateApi";
 import CandidateDetailsModal from "./CandidateDetailsModal";
 import CandidateFiltersBar from "./CandidateFiltersBar";
@@ -7,7 +16,12 @@ import CandidateIntakeModal from "./CandidateIntakeModal";
 import CandidateOverviewCards from "./CandidateOverviewCards";
 import CandidateTable from "./CandidateTable";
 
-const EMPTY_FILTERS = {
+interface Props {
+  profile: Profile;
+  notify: (message: string, kind?: "success" | "error") => void;
+}
+
+const EMPTY_FILTERS: CandidateFilters = {
   stage: "",
   job_id: "",
   country: "",
@@ -26,16 +40,16 @@ const EMPTY_FILTERS = {
 
 const PAGE_SIZE = 20;
 
-export default function CandidatesPanel({ profile, notify }) {
+export default function CandidatesPanel({ profile, notify }: Props) {
   const isAdmin = profile.role === "admin";
-  const [filters, setFilters] = useState({ ...EMPTY_FILTERS });
+  const [filters, setFilters] = useState<CandidateFilters>({ ...EMPTY_FILTERS });
   const [searchInput, setSearchInput] = useState("");
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState<Candidate[]>([]);
   const [total, setTotal] = useState(0);
-  const [overview, setOverview] = useState(null);
-  const [summary, setSummary] = useState(null);
-  const [options, setOptions] = useState({ jobs: [], countries: [] });
-  const [staff, setStaff] = useState([]);
+  const [overview, setOverview] = useState<CandidateOverview | null>(null);
+  const [summary, setSummary] = useState<CandidateSummary | null>(null);
+  const [options, setOptions] = useState<CandidateFilterOptions>({ jobs: [], countries: [] });
+  const [staff, setStaff] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [summaryError, setSummaryError] = useState("");
   const [optionsError, setOptionsError] = useState("");
@@ -94,7 +108,7 @@ export default function CandidatesPanel({ profile, notify }) {
       .then((result) => {
         if (active) setOptions(result);
       })
-      .catch((cause) => {
+      .catch((cause: unknown) => {
         if (active) {
           setOptionsError(
             cause instanceof Error ? cause.message : "Could not load filter options",
@@ -110,7 +124,7 @@ export default function CandidatesPanel({ profile, notify }) {
         .then((result) => {
           if (active) setSummary(result);
         })
-        .catch((cause) => {
+        .catch((cause: unknown) => {
           if (active) {
             setSummaryError(
               cause instanceof Error ? cause.message : "Could not load allocation summary",
@@ -127,7 +141,7 @@ export default function CandidatesPanel({ profile, notify }) {
             setStaff([...(counsellors.items || []), ...(employees.items || [])]);
           }
         })
-        .catch((cause) => {
+        .catch((cause: unknown) => {
           if (active) {
             setOptionsError(
               cause instanceof Error ? cause.message : "Could not load active team members",
@@ -141,7 +155,7 @@ export default function CandidatesPanel({ profile, notify }) {
     };
   }, [isAdmin, loadOverview]);
 
-  function updateFilter(key, value) {
+  function updateFilter<K extends keyof CandidateFilters>(key: K, value: CandidateFilters[K]) {
     setFilters((cur) => ({ ...cur, [key]: value }));
     setPage(1);
   }
@@ -171,7 +185,7 @@ export default function CandidatesPanel({ profile, notify }) {
       candidateApi
         .getSummary()
         .then(setSummary)
-        .catch((cause) => {
+        .catch((cause: unknown) => {
           setSummaryError(
             cause instanceof Error ? cause.message : "Could not refresh allocation summary",
           );
@@ -179,7 +193,7 @@ export default function CandidatesPanel({ profile, notify }) {
     }
   }
 
-  function candidateCreated(applicationId) {
+  function candidateCreated(applicationId: string) {
     notify(`Candidate ${applicationId} added`);
     refreshAll();
     setSelectedId(applicationId);

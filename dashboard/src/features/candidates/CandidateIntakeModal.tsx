@@ -1,12 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LoaderCircle, X } from "lucide-react";
+import type {
+  CandidateIntakeInput,
+  CandidateReferrer,
+  Employee,
+  Job,
+  Profile,
+} from "../../shared/types";
 import { candidateApi } from "./candidateApi";
 import { SOCIAL_MEDIA_OPTIONS } from "./candidateConstants";
+
+interface Props {
+  profile: Profile;
+  initialJobId?: string;
+  onClose: () => void;
+  onCreated: (applicationId: string) => void;
+}
+
+type ReferrerType = CandidateReferrer["type"];
+type IntakeFormValues = {
+  job_id: string;
+  name: string;
+  father_name: string;
+  mobile: string;
+  email: string;
+  date_of_birth: string;
+  gender: "Male" | "Female" | "Other";
+  experience: string;
+  qualification: string;
+  notes: string;
+};
 
 const inputClass =
   "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-purple-400 focus:ring-4 focus:ring-purple-100";
 
-function localDate(offsetYears) {
+function localDate(offsetYears: number): string {
   const date = new Date();
   date.setFullYear(date.getFullYear() + offsetYears);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -17,14 +45,14 @@ export default function CandidateIntakeModal({
   initialJobId = "",
   onClose,
   onCreated,
-}) {
+}: Props) {
   const [urlJobId] = useState(() => {
     if (initialJobId) return initialJobId.trim().toUpperCase();
     const param = new URLSearchParams(window.location.search).get("job_id");
     return param ? param.trim().toUpperCase() : "";
   });
 
-  const [values, setValues] = useState({
+  const [values, setValues] = useState<IntakeFormValues>({
     job_id: urlJobId,
     name: "",
     father_name: "",
@@ -37,7 +65,7 @@ export default function CandidateIntakeModal({
     notes: "",
   });
 
-  const [referrerType, setReferrerType] = useState("Direct");
+  const [referrerType, setReferrerType] = useState<ReferrerType>("Direct");
   const [referMyself, setReferMyself] = useState(false);
   const [referrerEmpId, setReferrerEmpId] = useState("");
   const [referrerName, setReferrerName] = useState("");
@@ -45,9 +73,9 @@ export default function CandidateIntakeModal({
   const [socialPlatform, setSocialPlatform] = useState("Instagram");
   const [socialOther, setSocialOther] = useState("");
 
-  const [jobs, setJobs] = useState([]);
-  const [selectedJob, setSelectedJob] = useState(null);
-  const [staff, setStaff] = useState([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [staff, setStaff] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [jobsError, setJobsError] = useState("");
   const [reviewMode, setReviewMode] = useState(false);
@@ -94,19 +122,20 @@ export default function CandidateIntakeModal({
   useEffect(() => {
     if (
       profile.role !== "admin" ||
-      !["Employee", "Counsellor"].includes(referrerType) ||
+      (referrerType !== "Employee" && referrerType !== "Counsellor") ||
       referMyself
     ) {
       setStaff([]);
       return;
     }
     let active = true;
+    const role = referrerType.toLowerCase() as "employee" | "counsellor";
     candidateApi
-      .listActiveEmployees(referrerType.toLowerCase())
+      .listActiveEmployees(role)
       .then((result) => {
         if (active) setStaff(result.items || []);
       })
-      .catch((cause) => {
+      .catch((cause: unknown) => {
         if (active) {
           setError(cause instanceof Error ? cause.message : "Could not load active team members");
         }
@@ -117,18 +146,18 @@ export default function CandidateIntakeModal({
   }, [profile.role, referrerType, referMyself]);
 
   useEffect(() => {
-    const onKeyDown = (e) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !saving) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, saving]);
 
-  function update(key, value) {
+  function update<K extends keyof IntakeFormValues>(key: K, value: IntakeFormValues[K]) {
     setValues((cur) => ({ ...cur, [key]: value }));
   }
 
-  async function handleJobChange(jobId) {
+  async function handleJobChange(jobId: string) {
     update("job_id", jobId);
     if (!jobId) {
       setSelectedJob(null);
@@ -143,7 +172,7 @@ export default function CandidateIntakeModal({
     }
   }
 
-  function handleReferrerTypeChange(nextType) {
+  function handleReferrerTypeChange(nextType: ReferrerType) {
     setReferrerType(nextType);
     setReferMyself(false);
     setReferrerEmpId("");
@@ -153,7 +182,7 @@ export default function CandidateIntakeModal({
     setSocialOther("");
   }
 
-  function handleMyselfToggle(checked) {
+  function handleMyselfToggle(checked: boolean) {
     setReferMyself(checked);
     setReferrerEmpId(checked ? profile.emp_id || "" : "");
   }
@@ -161,8 +190,8 @@ export default function CandidateIntakeModal({
   const jobIsOpen = selectedJob?.status === "Open";
   const effectiveEmpId = referMyself ? profile.emp_id || "" : referrerEmpId;
 
-  function buildPayload() {
-    const referred_by = { type: referrerType };
+  function buildPayload(): CandidateIntakeInput {
+    const referred_by: CandidateIntakeInput["referred_by"] = { type: referrerType };
     if (referrerType === "Employee" || referrerType === "Counsellor") {
       referred_by.emp_id = effectiveEmpId.trim().toUpperCase();
     } else if (referrerType === "Candidate") {
@@ -183,7 +212,7 @@ export default function CandidateIntakeModal({
     };
   }
 
-  function goToReview(e) {
+  function goToReview(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!jobIsOpen) {
       setError("Selected opportunity is not Open.");
@@ -209,7 +238,7 @@ export default function CandidateIntakeModal({
     }
   }
 
-  const reviewRows = [
+  const reviewRows: Array<[string, string]> = [
     ["Opportunity", selectedJob ? `${selectedJob.job_id} · ${selectedJob.name} (${selectedJob.status})` : values.job_id],
     ["Candidate name", values.name],
     ["Father name", values.father_name || "—"],
@@ -221,16 +250,16 @@ export default function CandidateIntakeModal({
     ["Qualification", values.qualification],
     ["Referred by", referrerType],
     ...(referrerType === "Employee" || referrerType === "Counsellor"
-      ? [["Referrer Emp ID", effectiveEmpId.toUpperCase() || "—"]]
+      ? [["Referrer Emp ID", effectiveEmpId.toUpperCase() || "—"] as [string, string]]
       : []),
     ...(referrerType === "Candidate" || referrerType === "External"
       ? [
-          ["Referrer name", referrerName || "—"],
-          ["Referrer mobile", referrerMobile || "—"],
+          ["Referrer name", referrerName || "—"] as [string, string],
+          ["Referrer mobile", referrerMobile || "—"] as [string, string],
         ]
       : []),
     ...(referrerType === "Social Media"
-      ? [["Social media page", socialPlatform === "Other" ? socialOther : socialPlatform]]
+      ? [["Social media page", socialPlatform === "Other" ? socialOther : socialPlatform] as [string, string]]
       : []),
     ["Intake notes", values.notes || "—"],
   ];
@@ -438,7 +467,7 @@ export default function CandidateIntakeModal({
                 <select
                   className={inputClass}
                   value={values.gender}
-                  onChange={(e) => update("gender", e.target.value)}
+                  onChange={(e) => update("gender", e.target.value as IntakeFormValues["gender"])}
                 >
                   <option>Male</option>
                   <option>Female</option>
@@ -473,7 +502,7 @@ export default function CandidateIntakeModal({
                 <select
                   className={inputClass}
                   value={referrerType}
-                  onChange={(e) => handleReferrerTypeChange(e.target.value)}
+                  onChange={(e) => handleReferrerTypeChange(e.target.value as ReferrerType)}
                 >
                   <option>Direct</option>
                   <option>Employee</option>

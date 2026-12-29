@@ -1,14 +1,29 @@
 import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import type { Candidate, UserRole } from "../../shared/types";
 import { STAGE_COLORS, formatDate } from "./candidateConstants";
 
-function formatDocuments(documents) {
+interface Props {
+  role: UserRole;
+  items: Candidate[];
+  total: number;
+  page: number;
+  pageSize: number;
+  loading: boolean;
+  error: string;
+  filtersActive: boolean;
+  onRetry: () => void;
+  onPageChange: (nextPage: number) => void;
+  onSelect: (applicationId: string) => void;
+}
+
+function formatDocuments(documents?: Candidate["documents"]): string {
   const entries = Object.entries(documents || {});
   if (entries.length === 0) return "—";
   const verified = entries.filter(([, doc]) => doc?.status === "Verified").length;
   return `${verified}/${entries.length} verified`;
 }
 
-function formatHistory(history) {
+function formatHistory(history?: Candidate["history"]): string {
   if (!history || history.length === 0) return "—";
   const latest = history[history.length - 1];
   return `${latest.action} (${history.length})`;
@@ -26,7 +41,7 @@ export default function CandidateTable({
   onRetry,
   onPageChange,
   onSelect,
-}) {
+}: Props) {
   const isAdmin = role === "admin";
   const canViewSensitive = role !== "employee";
 
