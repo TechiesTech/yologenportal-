@@ -115,7 +115,7 @@ export default function AuthScreen({ onLogin }: Props) {
       <section className="relative flex h-[280px] flex-col overflow-hidden bg-[#edf4ff] px-6 py-5 text-slate-900 sm:h-[330px] lg:min-h-screen lg:justify-between lg:px-[9%] lg:py-9">
         <div className="pointer-events-none absolute -right-40 top-[18%] h-[500px] w-[500px] rounded-full border border-purple-200/70" />
         <div className="pointer-events-none absolute -right-28 top-[25%] h-[370px] w-[370px] rounded-full border border-purple-200/60" />
-        <div className="relative z-10">
+        <div className="relative z-10 flex justify-center">
           <img
             src="https://res.cloudinary.com/droqi9jl3/image/upload/v1798444093/Yologen_Purple_Wordmark_Logo_um5tkl.png"
             alt="YOLOgen Recruitment"
