@@ -53,7 +53,7 @@ export default function CandidateOverviewCards({
 
       {overview && (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3 sm:px-6">
-          {overview.by_stage?.filter((item) => item._id !== "Joined").map((item) => (
+          {overview.by_stage?.filter((item) => item._id !== "Joined" && item._id !== "Documents Pending").map((item) => (
             <button
               key={item._id}
               type="button"

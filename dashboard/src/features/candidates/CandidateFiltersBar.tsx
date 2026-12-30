@@ -178,9 +178,9 @@ export default function CandidateFiltersBar({
               </h4>
               <div className="flex flex-wrap gap-2">
                 <label className="flex h-9 w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[10px] text-slate-500 sm:w-[180px]">
-                  Added from
+                  from
                   <input
-                    aria-label="Candidates added from"
+                    aria-label="Candidates from"
                     className="w-full min-w-0 bg-transparent text-xs text-slate-700 outline-none"
                     type="date"
                     max={filters.to_date || undefined}
