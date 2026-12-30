@@ -10,7 +10,7 @@ const tabs: Array<{ label: string; value: EmployeeStatus }> = [
   { label: "Rejected", value: "rejected" },
 ];
 const statusTabs: Array<{ label: string; value: EmployeeStatus | "all" }> = [
-  { label: "All", value: "all" },
+  { label: "All Status", value: "all" },
   ...tabs,
 ];
 const statusColor: Record<EmployeeStatus, string> = {
