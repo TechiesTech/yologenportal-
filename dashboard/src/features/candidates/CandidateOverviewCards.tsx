@@ -34,16 +34,16 @@ export default function CandidateOverviewCards({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4 sm:grid-cols-4 sm:px-6 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 py-2 sm:grid-cols-4 lg:grid-cols-5">
         {cards.map((item) => (
           <article
             key={item.label}
-            className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-3"
+            className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2"
           >
             <span className="text-[10px] font-medium text-slate-500">
               {item.label}
             </span>
-            <strong className="mt-1 block text-xl font-semibold text-slate-900">
+            <strong className="mt-0.5 block text-lg font-semibold text-slate-900">
               {item.value === undefined ? "—" : item.value.toLocaleString()}
             </strong>
           </article>

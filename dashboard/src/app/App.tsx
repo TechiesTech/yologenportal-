@@ -60,11 +60,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f1f7ff] text-slate-800">
+    <div className={`min-h-screen text-slate-800 ${page === "overview" ? "bg-[#f1f7ff]" : "bg-white"}`}>
       <AppSidebar profile={profile} page={page} isAdmin={isAdmin} mobileOpen={mobileOpen} onNavigate={navigate} onSignOut={signOut} onClose={() => setMobileOpen(false)} />
       <main className="min-h-screen md:ml-[230px]">
         <AppHeader profile={profile} pageTitle={pageTitle} onPasswordChange={() => setPasswordOpen(true)} onSignOut={signOut} onMenuOpen={() => setMobileOpen(true)} />
-        <div className="mx-auto w-full max-w-[1500px] p-4 sm:p-7 lg:p-9">
+        <div className={`mx-auto w-full max-w-[1500px] ${page === "overview" ? "p-4 sm:p-7 lg:p-9" : "p-3 sm:p-4 lg:p-5"}`}>
           {page === "overview" && <Overview profile={profile} goTo={navigate} />}
           {page === "jobs" && <JobsPanel isAdmin={isAdmin} notify={notify} />}
           {page === "candidates" && <CandidatesPanel profile={profile} notify={notify} />}

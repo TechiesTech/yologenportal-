@@ -209,8 +209,8 @@ export default function CandidatesPanel({ profile, notify }: Props) {
   ];
 
   return (
-    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-6">
+    <section className="w-full">
+      <div className="flex flex-col justify-between gap-3 px-1 py-2 sm:flex-row sm:items-start sm:py-3">
         <div>
           <p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">
             CANDIDATE PIPELINE
@@ -224,7 +224,7 @@ export default function CandidatesPanel({ profile, notify }: Props) {
           {isAdmin && (
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               onClick={() => void exportCandidates()}
             >
               <ArrowDownToLine size={15} />
@@ -233,7 +233,7 @@ export default function CandidatesPanel({ profile, notify }: Props) {
           )}
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-lg bg-purple-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-purple-800"
+            className="inline-flex items-center gap-2 rounded-lg bg-purple-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-purple-800"
             onClick={() => setIntakeOpen(true)}
           >
             <CirclePlus size={16} />
@@ -287,7 +287,7 @@ export default function CandidatesPanel({ profile, notify }: Props) {
       />
 
       {isAdmin && (
-        <section className="border-t border-slate-100 p-5 sm:p-6">
+        <section className="border-t border-slate-100 py-3">
           <div className="mb-4">
             <p className="mb-1 text-[9px] font-bold tracking-[.16em] text-purple-700">
               TEAM PIPELINE

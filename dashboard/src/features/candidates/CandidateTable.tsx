@@ -51,7 +51,7 @@ export default function CandidateTable({
       {error && (
         <div
           role="alert"
-          className="m-4 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+          className="my-2 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
         >
           {error}
           <button type="button" className="font-semibold underline" onClick={onRetry}>
@@ -60,7 +60,7 @@ export default function CandidateTable({
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      <div className="max-h-[calc(100vh-24rem)] overflow-auto rounded-md border border-slate-200/80 bg-white">
         <table
           className={`w-full border-collapse text-left ${canViewSensitive ? "min-w-[1320px]" : "min-w-[920px]"
             }`}
@@ -70,7 +70,7 @@ export default function CandidateTable({
               {headings.map((heading) => (
                 <th
                   key={heading}
-                  className={`whitespace-nowrap border-b border-slate-100 px-3 py-3 text-[10px] font-extrabold tracking-wider text-slate-600 first:pl-5 ${heading === "ACTIONS" ? "pr-5 text-right" : ""
+                  className={`sticky top-0 z-10 whitespace-nowrap border-b border-slate-200 bg-slate-50 px-2.5 py-2 text-[10px] font-extrabold tracking-wider text-slate-600 first:pl-3 ${heading === "ACTIONS" ? "pr-3 text-right" : ""
                     }`}
                 >
                   {heading}
@@ -81,14 +81,14 @@ export default function CandidateTable({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={headings.length} className="h-36 text-center text-xs text-slate-500">
+                <td colSpan={headings.length} className="h-24 text-center text-xs text-slate-500">
                   <LoaderCircle className="mr-2 inline animate-spin" size={17} />
                   Loading candidates…
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={headings.length} className="h-36 text-center text-xs text-slate-500">
+                <td colSpan={headings.length} className="h-24 text-center text-xs text-slate-500">
                   {filtersActive
                     ? "No candidates match these filters."
                     : "No candidates yet. Add a candidate to begin your pipeline."}
@@ -100,10 +100,10 @@ export default function CandidateTable({
                   key={candidate.application_id}
                   className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70"
                 >
-                  <td className="whitespace-nowrap px-3 py-3.5 pl-5 text-[10px] text-slate-500">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 pl-3 text-[10px] text-slate-500">
                     {(page - 1) * pageSize + index + 1}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5">
+                  <td className="whitespace-nowrap px-2.5 py-2.5">
                     <button
                       type="button"
                       className="text-xs font-semibold text-purple-700 hover:underline"
@@ -112,7 +112,7 @@ export default function CandidateTable({
                       {candidate.application_id}
                     </button>
                   </td>
-                  <td className="max-w-44 truncate px-3 py-3.5" title={candidate.name}>
+                  <td className="max-w-44 truncate px-2.5 py-2.5" title={candidate.name}>
                     <button
                       type="button"
                       className="text-left text-xs font-semibold text-slate-800 hover:text-purple-700"
@@ -121,16 +121,16 @@ export default function CandidateTable({
                       {candidate.name}
                     </button>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-slate-600">
                     {candidate.mobile || "—"}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-slate-600">
                     {candidate.job_id}
                   </td>
-                  <td className="max-w-48 truncate px-3 py-3.5 text-xs font-medium text-slate-700" title={candidate.job_name}>
+                  <td className="max-w-48 truncate px-2.5 py-2.5 text-xs font-medium text-slate-700" title={candidate.job_name}>
                     {candidate.job_name}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5">
+                  <td className="whitespace-nowrap px-2.5 py-2.5">
                     <span
                       className={`rounded-md px-2 py-1.5 text-[10px] font-semibold ${STAGE_COLORS[candidate.stage] ?? "bg-slate-100 text-slate-600"
                         }`}
@@ -138,18 +138,18 @@ export default function CandidateTable({
                       {candidate.stage}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-slate-600">
                     {candidate.assigned_to?.name ?? "Unassigned"}
                   </td>
                   {canViewSensitive && (
                     <>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-slate-600">
                         {candidate.created_by?.name || "—"}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-slate-600">
                         {formatDate(candidate.interview_date)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-slate-600">
                         {formatDate(candidate.follow_up_date)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5 text-xs text-slate-600">
@@ -157,7 +157,7 @@ export default function CandidateTable({
                       </td>
                     </>
                   )}
-                  <td className="whitespace-nowrap px-3 py-3.5 pr-5 text-right">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 pr-3 text-right">
                     {isAdmin && !candidate.assigned_to ? (
                       <button
                         type="button"
@@ -183,7 +183,7 @@ export default function CandidateTable({
         </table>
       </div>
 
-      <div className="flex min-h-14 items-center justify-between border-t border-slate-100 px-4 text-[10px] text-slate-500 sm:px-5">
+      <div className="flex min-h-11 items-center justify-between border-t border-slate-100 px-2 text-[10px] text-slate-500">
         <span>
           {total === 0
             ? "No results"

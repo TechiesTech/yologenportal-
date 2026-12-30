@@ -63,9 +63,9 @@ export default function CandidateFiltersBar({
   ].filter((v) => v !== "" && v !== undefined && v !== false).length;
 
   return (
-    <div className="border-y border-slate-100 bg-slate-50/70 p-4 sm:px-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-slate-400 sm:w-[250px] lg:w-[280px]">
+    <div className="border-y border-slate-100 bg-white px-2 py-2">
+      <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto">
+        <label className="flex h-8 w-[250px] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-slate-400 lg:w-[280px]">
           <Search size={15} />
           <input
             aria-label="Search candidates"
@@ -76,7 +76,7 @@ export default function CandidateFiltersBar({
           />
         </label>
 
-        <label className="flex h-9 w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-slate-500 sm:w-[160px]">
+        <label className="flex h-8 w-[160px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-slate-500">
           <SlidersHorizontal size={14} />
           <select
             aria-label="Filter candidates by stage"
@@ -92,7 +92,7 @@ export default function CandidateFiltersBar({
         </label>
 
         <select
-          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none focus:border-purple-400 sm:w-[230px]"
+          className="h-8 w-[230px] shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none focus:border-purple-400"
           aria-label="Filter candidates by opportunity"
           value={filters.job_id || ""}
           onChange={(e) => onUpdateFilter("job_id", e.target.value)}
@@ -107,7 +107,7 @@ export default function CandidateFiltersBar({
 
         {canViewSensitive && (
           <select
-            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none focus:border-purple-400 sm:w-[160px]"
+            className="h-8 w-[160px] shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none focus:border-purple-400"
             aria-label="Filter candidates by country"
             value={filters.country || ""}
             onChange={(e) => onUpdateFilter("country", e.target.value)}
@@ -119,11 +119,11 @@ export default function CandidateFiltersBar({
           </select>
         )}
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {canViewSensitive && (
             <button
               type="button"
-              className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-lg border shadow-sm transition ${
+              className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-lg border shadow-sm transition ${
                 showAdvanced || advancedCount > 0
                   ? "border-purple-200 bg-purple-50 text-purple-800 hover:bg-purple-100"
                   : "border-slate-200 bg-white text-slate-600 hover:border-purple-200 hover:text-purple-700"
