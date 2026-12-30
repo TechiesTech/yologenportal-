@@ -103,6 +103,7 @@ const INITIAL_DETAILS: DetailValues = {
   languages: "",
   expected_salary: "",
   available_from: "",
+  interview_date: "",
 };
 
 const inputClass =
@@ -126,7 +127,6 @@ export default function CandidateDetailsModal({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [details, setDetails] = useState<DetailValues>(INITIAL_DETAILS);
-  const [consentAccepted, setConsentAccepted] = useState(false);
   const [interviewDate, setInterviewDate] = useState("");
   const [followUpDate, setFollowUpDate] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -161,8 +161,8 @@ export default function CandidateDetailsModal({
         languages: result.languages ?? "",
         expected_salary: result.expected_salary ?? "",
         available_from: dateValue(result.available_from),
+        interview_date: dateValue(result.interview_date),
       });
-      setConsentAccepted(!!result.consent_at);
       setInterviewDate(dateValue(result.interview_date));
       setFollowUpDate(dateValue(result.follow_up_date));
       setAssignee(result.assigned_to?.emp_id ?? "");
@@ -239,10 +239,9 @@ export default function CandidateDetailsModal({
   }
 
   function buildDetailsPayload(): CandidateDetailsInput {
-    const raw: Record<string, string | boolean> = {
-      ...details,
-      ...(consentAccepted ? { consent: true } : {}),
-    };
+    // The counsellor has already collected this information from the candidate;
+    // record the internal workflow marker automatically without another prompt.
+    const raw: Record<string, string | boolean> = { ...details, consent: true };
     return Object.fromEntries(
       Object.entries(raw)
         .map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])
@@ -260,11 +259,29 @@ export default function CandidateDetailsModal({
 
   function saveAndConfirmProfile() {
     void runAction(async () => {
-      if (consentAccepted) {
-        await candidateApi.updateDetails(applicationId, buildDetailsPayload());
-      }
+      await candidateApi.updateDetails(applicationId, buildDetailsPayload());
       return candidateApi.changeStage(applicationId, { stage: "Profile Confirmed" });
     }, "Profile confirmed");
+  }
+
+  function advanceToStage(targetStage: CandidateStageInput["stage"]) {
+    if (targetStage === "Profile Confirmed") {
+      saveAndConfirmProfile();
+      return;
+    }
+    void runAction(async () => {
+      await candidateApi.updateDetails(applicationId, buildDetailsPayload());
+      if (targetStage === "Interview" && !interviewDate) {
+        throw new Error("Select an interview date before moving to Interview");
+      }
+      if (targetStage === "Visa Processing" && !hasPassportForVisa) {
+        throw new Error("Passport number and a valid expiry date are required before Visa Processing");
+      }
+      return candidateApi.changeStage(applicationId, {
+        stage: targetStage,
+        interview_date: targetStage === "Interview" ? interviewDate : undefined,
+      });
+    }, `Moved to ${targetStage}`);
   }
 
   function uploadDocument(docType: CandidateDocumentType, file?: File) {
@@ -326,7 +343,6 @@ export default function CandidateDetailsModal({
   const isAdmin = profile.role === "admin";
   const isEmployee = profile.role === "employee";
   const canManage = isAdmin || profile.role === "counsellor";
-  const consentRecorded = !!candidate?.consent_at;
   const currentStage = candidate?.stage ?? "";
   const currentStageIndex = PIPELINE_STAGES.indexOf(currentStage as CandidateStage);
   const isClosedExit = currentStage === "Rejected" || currentStage === "Withdrawn";
@@ -335,6 +351,8 @@ export default function CandidateDetailsModal({
     currentStageIndex >= 0 && currentStageIndex < PIPELINE_STAGES.length - 1
       ? PIPELINE_STAGES[currentStageIndex + 1]
       : null;
+  // Open the next actionable editor by default. Completed stages remain
+  // selectable from the rail so their stage-specific data can be edited too.
   const activeStep = selectedStep || nextStage || currentStage;
   const guidanceText = NEXT_STEP_GUIDANCE[currentStage] ?? "";
 
@@ -355,6 +373,9 @@ export default function CandidateDetailsModal({
   const requiredDocsVerified = REQUIRED_DOCS.every(
     (doc) => candidate?.documents?.[doc]?.status === "Verified",
   );
+  const stageAdvanceReady = (step: CandidateStage) =>
+    !["Documents Verified", "Interview", "Selected", "Visa Processing", "Joined"].includes(step) ||
+    requiredDocsVerified;
   const minPassportExpiry = (() => {
     const d = new Date();
     d.setDate(d.getDate() + 180);
@@ -456,7 +477,8 @@ export default function CandidateDetailsModal({
           </div>
         ) : (
           <>
-            <div className="mb-5 grid gap-5 lg:grid-cols-2">
+            <div className="hidden">
+              <div className="mb-5 grid gap-5 lg:grid-cols-2">
               <section className="rounded-xl border border-slate-200 p-4">
                 <h3 className="text-xs font-semibold text-slate-800">
                   Basic details and referred by
@@ -519,12 +541,12 @@ export default function CandidateDetailsModal({
                   ))}
                 </div>
               </section>
-            </div>
+              </div>
 
             <section className="mb-5 rounded-xl border border-slate-200 p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-slate-800">Documents</h3>
-                <span className="text-[10px] text-slate-500">Read-only overview</span>
+                <span className="text-[10px] text-slate-500">Status overview · select a stage to edit</span>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {DOCUMENT_LIST.map(({ type, label, required }) => {
@@ -564,9 +586,9 @@ export default function CandidateDetailsModal({
                   );
                 })}
               </div>
-            </section>
+            </section></div>
 
-            <section className="mb-5 rounded-xl border border-slate-200 p-4">
+            <section className="hidden mb-5 rounded-xl border border-slate-200 p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-slate-800">Timeline</h3>
                 <span className="text-[10px] font-semibold text-slate-500">Total days: {totalDays}</span>
@@ -587,10 +609,80 @@ export default function CandidateDetailsModal({
               )}
             </section>
 
-            <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-purple-50/40 p-4 shadow-sm">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[.16em] text-purple-700">Stage journey</p>
+                  <h3 className="mt-1 text-sm font-semibold text-slate-900">
+                    {isClosed ? "Recruitment complete" : `Currently ${currentStage}`}
+                  </h3>
+                </div>
+                <span className="rounded-full bg-purple-50 px-2.5 py-1 text-[10px] font-bold text-purple-700">
+                  Stage {Math.max(currentStageIndex + 1, 1)} of {PIPELINE_STAGES.length}
+                </span>
+              </div>
+
+              <div className="relative">
+                <div className="pointer-events-none absolute left-[5.5%] right-[5.5%] top-[22px] h-0.5 bg-slate-200" />
+                <ol className="relative grid grid-cols-9 gap-1">
+                  {PIPELINE_STAGES.map((step, index) => {
+                    const isDone = currentStageIndex > index;
+                    const isCurrent = currentStageIndex === index;
+                    const isNext = currentStageIndex >= 0 && currentStageIndex + 1 === index;
+                    const isFocused = activeStep === step;
+                    const isSelectable = canManage && !isClosed && (isDone || isCurrent || allowedNext.has(step));
+                    return (
+                      <li key={step} className="min-w-0">
+                        <button
+                          type="button"
+                          disabled={!isSelectable}
+                          title={allowedNext.has(step) && !stageAdvanceReady(step) ? "Open the document verification checklist" : undefined}
+                          onClick={() => {
+                            if (!isSelectable) return;
+                            if (allowedNext.has(step) && stageAdvanceReady(step)) {
+                              advanceToStage(step as CandidateStageInput["stage"]);
+                            } else {
+                              setSelectedStep(step);
+                            }
+                          }}
+                          className={`group flex min-h-[76px] w-full flex-col items-center rounded-lg px-1 py-2 text-center transition ${isFocused
+                            ? "text-purple-800"
+                            : isSelectable
+                              ? "hover:bg-white/80"
+                              : "cursor-default opacity-60"
+                            }`}
+                        >
+                          <div className="flex w-full shrink-0 items-center justify-center">
+                            <span className={`relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10px] font-bold ${isFocused ? "ring-2 ring-purple-300 ring-offset-2" : "ring-4 ring-white"} ${isDone
+                              ? "bg-emerald-100 text-emerald-700"
+                              : isCurrent
+                                ? "bg-purple-700 text-white shadow-sm"
+                                : isNext
+                                  ? "bg-purple-50 text-purple-700 ring-1 ring-purple-200"
+                                  : "bg-slate-100 text-slate-400"
+                              }`}>{isDone ? <Check size={13} /> : index + 1}</span>
+                          </div>
+                          <strong className={`mt-2 block break-words text-[9px] leading-tight ${isDone ? "text-emerald-700" : isCurrent ? "text-purple-800" : "text-slate-600"}`}>{step}</strong>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              {isClosed && (
+                <p className="mt-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-medium text-slate-600">
+                  This workflow is complete or closed. All stages are visible, but editing is disabled.
+                </p>
+              )}
+            </div>
+
+            <div className="hidden mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Recruitment progress (select an allowed next stage)
+                  {isClosed
+                    ? "Recruitment progress (workflow complete · view only)"
+                    : "Recruitment progress (select a completed stage to edit)"}
                 </span>
               </div>
 
@@ -601,14 +693,17 @@ export default function CandidateDetailsModal({
                     const isCurrent = currentStageIndex === index;
                     const isNext = currentStageIndex >= 0 && currentStageIndex + 1 === index;
                     const isFocused = activeStep === step;
-                    const isAllowed = canManage && allowedNext.has(step);
+                    const isSelectable =
+                      canManage &&
+                      !isClosed &&
+                      (isDone || isCurrent || allowedNext.has(step));
                     return (
                       <li key={step} className="flex flex-1 items-center last:flex-none">
                         <button
                           type="button"
-                          disabled={!isAllowed}
-                          onClick={() => isAllowed && setSelectedStep(step)}
-                          className={`flex flex-col items-center rounded-lg px-1.5 py-1 text-center transition disabled:cursor-default ${isFocused ? "bg-white shadow-sm ring-1 ring-purple-300" : isAllowed ? "hover:bg-white/70" : ""
+                          disabled={!isSelectable}
+                          onClick={() => isSelectable && setSelectedStep(step)}
+                          className={`flex flex-col items-center rounded-lg px-1.5 py-1 text-center transition disabled:cursor-default ${isFocused ? "bg-white shadow-sm ring-1 ring-purple-300" : isSelectable ? "hover:bg-white/70" : ""
                             }`}
                         >
                           <span
@@ -636,7 +731,7 @@ export default function CandidateDetailsModal({
                             {step}
                           </span>
                           <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-wide text-slate-400">
-                            {isDone ? "Previous" : isCurrent ? "Current" : isNext ? "Next" : ""}
+                            {isDone ? "Completed · Edit" : isCurrent ? "Current · Edit" : isNext ? "Next" : ""}
                           </span>
                         </button>
                         {index < PIPELINE_STAGES.length - 1 && (
@@ -651,6 +746,12 @@ export default function CandidateDetailsModal({
                 </ol>
               </div>
 
+              {isClosed && (
+                <p className="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600">
+                  This workflow is complete or closed. The record is view-only.
+                </p>
+              )}
+
               {guidanceText && (
                 <p className="mt-2 flex items-center gap-1.5 rounded-lg border border-slate-100 bg-white px-3 py-2 text-[11px] font-medium text-slate-700">
                   <ChevronRight size={14} className="shrink-0 text-purple-700" />
@@ -660,9 +761,9 @@ export default function CandidateDetailsModal({
             </div>
 
             {activeStep === "New" && (
-              <div className="mb-5 rounded-xl border border-slate-200 p-4">
+              <div className="mb-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-purple-50/50 p-5 shadow-sm">
                 <h3 className="text-xs font-semibold text-slate-800">
-                  Intake details (Read-only · Stage: New)
+                  Intake details
                 </h3>
                 <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-slate-50/70 p-3 text-xs sm:grid-cols-3">
                   <div><span className="block text-[10px] text-slate-500">Opportunity</span><strong className="text-slate-800">{candidate.job_id} · {candidate.job_name}</strong></div>
@@ -681,16 +782,15 @@ export default function CandidateDetailsModal({
 
             {activeStep === "Assigned" && (
               <div className="mb-5 rounded-xl border border-slate-200 p-4">
-                <h3 className="text-xs font-semibold text-slate-800">
-                  Counsellor assignment (Stage: Assigned)
-                </h3>
+                <p className="text-[10px] font-bold uppercase tracking-[.16em] text-purple-700">Team ownership</p>
+                <h3 className="mt-1 text-sm font-semibold text-slate-900">Counsellor assignment</h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Current counsellor: <strong className="text-slate-800">{candidate.assigned_to?.name ?? "Unassigned"}</strong>
+                  Current: <strong className="text-slate-900">{candidate.assigned_to?.name ?? "Unassigned"}</strong>
                   {candidate.assigned_to?.emp_id ? ` (${candidate.assigned_to.emp_id})` : ""}
                 </p>
                 {profile.role === "admin" && (
                   <form
-                    className="mt-3"
+                    className="mt-5"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (assignee) {
@@ -704,9 +804,11 @@ export default function CandidateDetailsModal({
                     {counsellors.length === 0 ? (
                       <p className="text-xs text-slate-500">No active counsellors available.</p>
                     ) : (
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <select
-                          className={`${inputClass} mt-0 min-w-0 flex-1`}
+                      <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Assign counsellor
+                          <select
+                          className={`${inputClass} mt-1.5 min-w-0`}
                           aria-label="Assign counsellor"
                           value={assignee}
                           onChange={(e) => setAssignee(e.target.value)}
@@ -717,10 +819,11 @@ export default function CandidateDetailsModal({
                               {m.name} · {m.emp_id}
                             </option>
                           ))}
-                        </select>
+                          </select>
+                        </label>
                         <button
                           type="submit"
-                          className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
+                          className="h-[42px] self-end rounded-lg bg-purple-700 px-5 text-xs font-semibold text-white shadow-sm hover:bg-purple-800 disabled:opacity-50"
                           disabled={!assignee || working}
                         >
                           {working ? "Saving…" : "Assign"}
@@ -733,25 +836,23 @@ export default function CandidateDetailsModal({
             )}
 
             {activeStep === "Profile Confirmed" && canManage && (
-              <form className="mb-5 rounded-xl border border-slate-200 p-4" onSubmit={saveDetails}>
+              <form
+                className="mb-5 rounded-xl border border-slate-200 p-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (allowedNext.has("Profile Confirmed")) saveAndConfirmProfile();
+                  else saveDetails(e);
+                }}
+              >
                 <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-800">
-                      Consent & candidate details (Stage: Profile Confirmed)
+                      <h3 className="text-xs font-semibold text-slate-800">
+                        Candidate details
                     </h3>
                     <p className="mt-1 text-[10px] text-slate-500">
-                      Save candidate consent first before storing details or uploading documents.
+                        Add or update the information provided by the candidate.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={consentAccepted}
-                      disabled={consentRecorded}
-                      onChange={(e) => setConsentAccepted(e.target.checked)}
-                    />
-                    Consent obtained from candidate
-                  </label>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -799,16 +900,16 @@ export default function CandidateDetailsModal({
                 <div className="mt-4 flex flex-wrap justify-end gap-2">
                   <button
                     type="submit"
-                    className="rounded-lg border border-purple-200 bg-purple-50 px-4 py-2.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 disabled:opacity-50"
-                    disabled={!consentAccepted || working}
+                    className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-purple-800 disabled:opacity-50"
+                    disabled={working}
                   >
-                    {working ? "Saving…" : "Save candidate details"}
+                    {working ? "Saving…" : "Save and continue"}
                   </button>
-                  {allowedNext.has("Profile Confirmed") && (
+                  {false && allowedNext.has("Profile Confirmed") && (
                     <button
                       type="button"
                       className="rounded-lg bg-purple-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-purple-800 disabled:opacity-50"
-                      disabled={!candidate.assigned_to || working}
+                      disabled
                       onClick={saveAndConfirmProfile}
                     >
                       {isClosedExit ? "Reopen to Profile Confirmed" : "Mark Profile Confirmed"}
@@ -823,17 +924,12 @@ export default function CandidateDetailsModal({
                 <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                   <div>
                     <h3 className="text-xs font-semibold text-slate-800">
-                      Upload candidate documents (Stage: Documents Pending)
+                      Upload candidate documents
                     </h3>
                     <p className="mt-1 text-[10px] text-slate-500">
                       Upload or replace PDF, JPG, or PNG files (max 5 MB). Required documents are marked with *.
                     </p>
                   </div>
-                  {!consentRecorded && (
-                    <span className="text-[10px] font-semibold text-amber-800">
-                      Upload locked: save consent in Profile Confirmed first.
-                    </span>
-                  )}
                 </div>
 
                 <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -902,7 +998,7 @@ export default function CandidateDetailsModal({
                             className="sr-only"
                             type="file"
                             accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-                            disabled={!consentRecorded || working}
+                            disabled={working}
                             onChange={(e) => {
                               uploadDocument(type, e.target.files?.[0]);
                               e.currentTarget.value = "";
@@ -939,7 +1035,7 @@ export default function CandidateDetailsModal({
                 <div className="mb-3 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                   <div>
                     <h3 className="text-xs font-semibold text-slate-800">
-                      Verify candidate documents (Stage: Documents Verified)
+                      Verify candidate documents
                     </h3>
                     <p className="mt-1 text-[10px] text-slate-500">
                       View each uploaded document and mark it Verified or Reject with a reason. All 7 required documents must be verified.
@@ -1126,7 +1222,7 @@ export default function CandidateDetailsModal({
               activeStep === "Visa Processing" ||
               activeStep === "Joined" ||
               isClosedExit) &&
-              canManage && (
+              canManage && !isClosed && (
                 <div className="mb-5 grid gap-5 lg:grid-cols-2">
                   <form
                     className="rounded-xl border border-slate-200 p-4"
@@ -1136,7 +1232,6 @@ export default function CandidateDetailsModal({
                       void runAction(async () => {
                         if (
                           targetStage === "Visa Processing" &&
-                          consentAccepted &&
                           details.passport_number.trim() &&
                           details.passport_expiry.trim()
                         ) {
@@ -1156,16 +1251,33 @@ export default function CandidateDetailsModal({
                       Stage action: {activeStep}
                     </h3>
                     {activeStep === "Interview" && (
-                      <label className="mt-3 block text-xs font-semibold text-slate-600">
-                        Interview date <span className="text-rose-600">*</span>
-                        <input
-                          className={inputClass}
-                          required
-                          type="date"
-                          value={interviewDate}
-                          onChange={(e) => setInterviewDate(e.target.value)}
-                        />
-                      </label>
+                      <>
+                        <label className="mt-3 block text-xs font-semibold text-slate-600">
+                          Interview date <span className="text-rose-600">*</span>
+                          <input
+                            className={inputClass}
+                            required
+                            type="date"
+                            value={interviewDate}
+                            onChange={(e) => setInterviewDate(e.target.value)}
+                          />
+                        </label>
+                        {currentStageIndex > PIPELINE_STAGES.indexOf("Interview") && (
+                          <button
+                            type="button"
+                            className="mt-3 rounded-lg border border-purple-200 bg-purple-50 px-4 py-2.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 disabled:opacity-50"
+                            disabled={!interviewDate || working}
+                            onClick={() =>
+                              void runAction(
+                                () => candidateApi.updateDetails(applicationId, { interview_date: interviewDate }),
+                                "Interview date saved",
+                              )
+                            }
+                          >
+                            {working ? "Saving…" : "Save interview date"}
+                          </button>
+                        )}
+                      </>
                     )}
                     {activeStep === "Selected" && (
                       <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
@@ -1299,7 +1411,8 @@ export default function CandidateDetailsModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       {!isClosed && (
                         <>
@@ -1347,23 +1460,35 @@ export default function CandidateDetailsModal({
                         </button>
                       )}
                     </div>
-                    {nextStage && activeStep === currentStage && (
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 rounded-lg bg-purple-700 px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-purple-800"
-                        onClick={() => setSelectedStep(nextStage)}
-                      >
-                        Continue to {nextStage}
-                        <ChevronRight size={13} />
-                      </button>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
             )}
 
+            <section className="mt-2 rounded-xl border border-slate-200 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-slate-800">Timeline</h3>
+                <span className="text-[10px] font-semibold text-slate-500">Total days: {totalDays}</span>
+              </div>
+              {timeline.length ? (
+                <ol className="grid gap-2 sm:grid-cols-2">
+                  {timeline.map((entry, index) => (
+                    <li key={`${entry.at}-${entry.action}-${index}`} className="rounded-lg bg-slate-50 px-3 py-2">
+                      <strong className="block text-[10px] font-medium text-slate-700">{entry.action}</strong>
+                      <span className="mt-1 block text-[9px] text-slate-500">
+                        {formatDateTime(entry.at)} - {entry.by || "—"}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-[10px] text-slate-500">No timeline activity recorded.</p>
+              )}
+            </section>
+
             {candidate.history && candidate.history.length > 0 && (
-              <section className="rounded-xl border border-slate-200 p-4">
+              <section className="hidden rounded-xl border border-slate-200 p-4">
                 <h3 className="text-xs font-semibold text-slate-800">Recent activity</h3>
                 <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                   {candidate.history

@@ -65,6 +65,7 @@ class CandidateDetails(BaseModel):
     languages: OptionalText = None
     expected_salary: OptionalText = None
     available_from: SheetDate = None
+    interview_date: SheetDate = None
 
 
 class AssignCounsellor(BaseModel):

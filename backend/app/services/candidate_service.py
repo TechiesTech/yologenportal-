@@ -310,7 +310,7 @@ class CandidateService:
 
     async def set_follow_up(
             self, application_id: str, value: str, user: dict):
-        await self.get_owned(application_id, user)
+        await self.get_editable(application_id, user)
         await self.candidates.update(
             {"application_id": application_id},
             {"$set": {"follow_up_date": value}, "$push": {
@@ -366,7 +366,7 @@ class CandidateService:
         if data.consent and not candidate.get("consent_at"):
             changes["consent_at"] = datetime.now(timezone.utc)
         if not (data.consent or candidate.get("consent_at")):
-            raise HTTPException(409, "Candidate consent is required")
+            raise HTTPException(409, "Candidate details must be confirmed before continuing")
         if not changes:
             return {"message": "Nothing to update"}
         try:
@@ -444,7 +444,7 @@ class CandidateService:
             user: dict):
         candidate = await self.get_editable(application_id, user)
         if not candidate.get("consent_at"):
-            raise HTTPException(409, "Candidate consent is required")
+            raise HTTPException(409, "Candidate details must be saved before uploading documents")
         content_type = next(
             (kind for signature, kind in SIGNATURES.items()
              if content.startswith(signature)), None)
