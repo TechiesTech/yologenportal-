@@ -224,6 +224,7 @@ export interface CandidateDetailsInput {
   languages?: string | null;
   expected_salary?: string | null;
   available_from?: string | null;
+  interview_date?: string | null;
 }
 
 export interface CandidateStageInput {
