@@ -205,7 +205,7 @@ export default function JobsPanel({ isAdmin, notify }: Props) {
     overview?.by_status.find((item) => item._id === jobStatus)?.count ?? 0;
 
   return (
-    <section className="w-full">
+    <section className="recruitment-panel w-full">
       <div className="flex flex-col justify-between gap-3 px-1 py-2 sm:flex-row sm:items-start sm:py-3">
         <div><p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">OPPORTUNITIES</p><h2 className="font-serif text-2xl text-slate-900">Job listings</h2><p className="mt-1 text-xs text-slate-500">{total.toLocaleString()} listings in your recruitment workspace</p></div>
         {isAdmin && <div className="flex flex-wrap gap-1.5">

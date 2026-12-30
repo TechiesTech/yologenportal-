@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+.recruitment-panel button:not(:disabled):not([class~="bg-purple-700"]):not([class~="bg-purple-800"]):not([class~="bg-rose-700"]):not([class~="bg-rose-50"]):not([class~="text-rose-600"]):not([class~="text-rose-700"]):not([class~="border-rose-200"]):not([class~="bg-emerald-50"]):hover {
+  border-color: #e9d5ff;
+  background-color: #faf5ff;
+  color: #6b21a8;
+}
+
+.recruitment-panel select:hover,
+.recruitment-panel input:not([type="checkbox"]):hover,
+.recruitment-panel label:hover {
+  border-color: #d8b4fe;
+}
+
+.recruitment-panel tbody tr:hover {
+  background-color: rgb(250 245 255 / 70%);
+}
+
 @keyframes auth-character-float {
   0%, 100% { transform: translateY(0) rotateX(0deg); }
   50% { transform: translateY(-8px) rotateX(5deg); }

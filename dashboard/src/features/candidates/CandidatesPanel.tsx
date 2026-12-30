@@ -209,7 +209,7 @@ export default function CandidatesPanel({ profile, notify }: Props) {
   ];
 
   return (
-    <section className="w-full">
+    <section className="recruitment-panel w-full">
       <div className="flex flex-col justify-between gap-3 px-1 py-2 sm:flex-row sm:items-start sm:py-3">
         <div>
           <p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">

@@ -117,12 +117,11 @@ export default function EmployeesPanel({ notify }: Props) {
   const totalPages = Math.max(1, Math.ceil(result.total / 20));
   const countFor = (employeeStatus: EmployeeStatus) =>
     overview.filter((item) => item.status === employeeStatus).reduce((total, item) => total + item.count, 0);
-  const totalStaff = overview.reduce((total, item) => total + item.count, 0);
   const latestJoiningDate = new Date();
   latestJoiningDate.setDate(latestJoiningDate.getDate() + 90);
 
   return (
-    <section className="w-full">
+    <section className="recruitment-panel w-full">
       <div className="flex flex-col justify-between gap-3 px-1 py-2 sm:flex-row sm:items-start sm:py-3">
         <div><p className="mb-1 text-[10px] font-bold tracking-[.18em] text-purple-700">TEAM ACCESS</p><h2 className="font-serif text-2xl text-slate-900">Employees & permissions</h2><p className="mt-1 text-xs text-slate-500">Review requests and manage your recruitment team.</p></div>
         <div className="inline-flex items-center gap-2 self-start rounded-lg border border-purple-100 bg-purple-50 px-3 py-2 text-xs font-medium text-purple-800"><UserRoundCheck size={16} /> Team directory</div>
@@ -131,12 +130,12 @@ export default function EmployeesPanel({ notify }: Props) {
       <div className="grid grid-cols-2 gap-2 border-t border-slate-100 py-2 sm:grid-cols-4">
         {tabs.map((tab) => <article key={tab.value} className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2"><span className="text-[10px] font-medium text-slate-500">{tab.label} accounts</span><strong className="mt-0.5 block text-lg font-semibold text-slate-900">{countFor(tab.value)}</strong></article>)}
       </div>
-      <div className="flex gap-4 overflow-x-auto border-b border-slate-100 px-1" role="tablist" aria-label="Employee status">
-        {statusTabs.map((tab) => <button key={tab.value} className={`relative flex min-h-11 shrink-0 items-center gap-2 text-xs ${status === tab.value ? "font-semibold text-purple-800 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-purple-700" : "text-slate-500 hover:text-slate-800"}`} role="tab" aria-selected={status === tab.value} onClick={() => { setStatus(tab.value); setPage(1); }}>{tab.label}<span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] text-slate-600">{tab.value === "all" ? totalStaff : countFor(tab.value)}</span></button>)}
-      </div>
-      <div className="flex flex-nowrap gap-1.5 overflow-x-auto border-b border-slate-100 bg-white px-2 py-2">
+      <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-y border-slate-100 bg-white px-2 py-2">
         <label className="flex h-8 min-w-[180px] flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-slate-400 focus-within:border-purple-400"><Search size={15} /><input aria-label="Search team members" className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" placeholder="Search by name, ID, email or mobile…" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} /></label>
         <label className="flex h-8 shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-500 focus-within:border-purple-400"><span className="font-semibold">Role</span><select className="min-w-24 bg-transparent text-xs text-slate-700 outline-none" aria-label="Filter by team role" value={role} onChange={(event) => { setRole(event.target.value as EmployeeRole | ""); setPage(1); }}><option value="">All roles</option><option value="employee">Employee</option><option value="counsellor">Counsellor</option></select></label>
+        <select className="h-8 shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-600 outline-none focus:border-purple-400" aria-label="Filter employees by status" value={status} onChange={(event) => { setStatus(event.target.value as EmployeeStatus | "all"); setPage(1); }}>
+          {statusTabs.map((tab) => <option key={tab.value} value={tab.value}>{tab.label}</option>)}
+        </select>
       </div>
       {error && <div className="my-2 flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800">{error}<button className="font-semibold underline" onClick={() => void load()}>Try again</button></div>}
       <div className="max-h-[calc(100vh-18rem)] overflow-auto rounded-md border border-slate-200/80 bg-white">
@@ -148,7 +147,7 @@ export default function EmployeesPanel({ notify }: Props) {
                 result.items.map((employee, index) => <tr key={employee.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
                   <td className="px-2.5 py-2.5 pl-3 text-[10px] text-slate-500">{(page - 1) * 20 + index + 1}</td>
                   <td className="px-2.5 py-2.5 text-xs font-semibold text-slate-800">{employee.name}</td>
-                  <td className="px-2.5 py-2.5 text-xs text-slate-600">{employee.emp_id || "Not assigned"}</td>
+                  <td className="px-2.5 py-2.5 text-xs">{employee.emp_id ? <span className="font-semibold text-purple-700">{employee.emp_id}</span> : <span className="text-slate-500">Not assigned</span>}</td>
                   <td className="px-2.5 py-2.5 text-xs text-slate-700">{employee.email}</td>
                   <td className="px-2.5 py-2.5 text-xs text-slate-600">{employee.mobile || "—"}</td>
                   <td className="px-2.5 py-2.5">{employee.status === "active" || employee.status === "disabled" ? <select className="rounded-md border-0 bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-700 outline-none" aria-label={`Role for ${employee.name}`} value={employee.role} disabled={workingId === employee.id} onChange={(event) => void perform(employee.id, () => api.changeEmployeeRole(employee.id, event.target.value as "employee" | "counsellor"), "Team role updated")}><option value="employee">Employee</option><option value="counsellor">Counsellor</option></select> : <span className="text-xs text-slate-500">{employee.status === "pending" ? "Assign on approval" : "Not assigned"}</span>}</td>
