@@ -71,3 +71,7 @@ async def create_indexes():
         [("created_by.id", 1), ("created_at", -1)])
     await db.referrers.create_index("mobile", unique=True)
     await db.referrers.create_index("referrer_id", unique=True)
+    await db.posters.create_index(
+        [("country", 1), ("category", 1), ("title", 1)], unique=True)
+    await db.posters.create_index(
+        [("is_visible", 1), ("sort_order", 1), ("created_at", -1)])

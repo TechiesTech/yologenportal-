@@ -11,6 +11,10 @@ from app.services.mail_service import MailService
 from app.services.password_reset_service import PasswordResetService
 from app.repositories.job_repository import JobRepository
 from app.services.job_service import JobService
+from app.repositories.poster_repository import PosterRepository
+from app.services.image_service import ImageService
+from app.services.local_storage import LocalStorage
+from app.services.poster_service import PosterService
 
 job_service = JobService(JobRepository(db), CounterRepository(db))
 user_repository = UserRepository(db)
@@ -23,3 +27,5 @@ password_reset_service = PasswordResetService(
 candidate_service = CandidateService(
     CandidateRepository(db), user_repository, JobRepository(db),
     CounterRepository(db))
+poster_service = PosterService(
+    PosterRepository(db), ImageService(), LocalStorage())
