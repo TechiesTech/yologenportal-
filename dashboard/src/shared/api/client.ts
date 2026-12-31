@@ -12,8 +12,11 @@ import type {
   JobOverview,
   JobStatus,
   PageResult,
+  Poster,
+  PosterInput,
   Profile,
 } from "../types";
+import { parseApiErrorDetail, type ApiErrorBody } from "./errorDetails";
 
 const API_URL = (
   import.meta.env.VITE_API_URL ??
@@ -41,8 +44,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) message = body.detail;
+      const body = (await response.json()) as ApiErrorBody;
+      message = parseApiErrorDetail(body, message);
     } catch {
       // Keep the HTTP status message when the server did not return JSON.
     }
@@ -141,6 +144,43 @@ export const api = {
     limit?: number;
   }) =>
     request<PageResult<Job>>(`/api/jobs${queryString(filters)}`),
+  posters: (filters: {
+    is_visible?: boolean;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) => request<PageResult<Poster>>(`/api/posters${queryString(filters)}`),
+  createPoster: (data: PosterInput, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("data", JSON.stringify(data));
+    return request<{ id: string; theme: Poster["theme"]; message: string }>(
+      "/api/posters",
+      { method: "POST", body: form },
+    );
+  },
+  updatePoster: (id: string, data: PosterInput) =>
+    request<{ message: string }>(`/api/posters/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  replacePosterImage: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ message: string }>(
+      `/api/posters/${encodeURIComponent(id)}/image`,
+      { method: "PATCH", body: form },
+    );
+  },
+  setPosterVisibility: (id: string, is_visible: boolean) =>
+    request<{ message: string }>(
+      `/api/posters/${encodeURIComponent(id)}/visibility`,
+      { method: "PATCH", body: JSON.stringify({ is_visible }) },
+    ),
+  deletePoster: (id: string) =>
+    request<{ message: string }>(`/api/posters/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   jobOverview: () => request<JobOverview>("/api/jobs/overview"),
   jobFilterOptions: () => request<JobFilterOptions>("/api/jobs/filter-options"),
   job: (jobId: string) => request<Job>(`/api/jobs/${encodeURIComponent(jobId)}`),

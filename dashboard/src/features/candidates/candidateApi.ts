@@ -1,4 +1,8 @@
 import { tokenStore } from "../../shared/api/client";
+import {
+  parseApiErrorDetail,
+  type ApiErrorBody,
+} from "../../shared/api/errorDetails";
 import type {
   Candidate,
   CandidateDetailsInput,
@@ -29,35 +33,7 @@ export class ApiValidationError extends Error {
   }
 }
 
-interface ErrorDetailItem {
-  loc?: Array<string | number>;
-  msg?: string;
-}
-
-interface ErrorBody {
-  detail?: string | ErrorDetailItem[];
-}
-
-function parseErrorDetail(body: ErrorBody | null | undefined, fallback: string): string {
-  if (!body) return fallback;
-  if (typeof body.detail === "string" && body.detail.trim()) {
-    return body.detail;
-  }
-  if (Array.isArray(body.detail) && body.detail.length > 0) {
-    return body.detail
-      .map((item) => {
-        const field = Array.isArray(item.loc)
-          ? item.loc.filter((part) => part !== "body").join(".")
-          : "";
-        return field ? `${field}: ${item.msg ?? ""}` : (item.msg ?? "");
-      })
-      .filter(Boolean)
-      .join(" | ");
-  }
-  return fallback;
-}
-
-function parseFieldErrors(body: ErrorBody | null | undefined): Record<string, string> {
+function parseFieldErrors(body: ApiErrorBody | null | undefined): Record<string, string> {
   const fieldErrors: Record<string, string> = {};
   if (Array.isArray(body?.detail)) {
     body.detail.forEach((item) => {
@@ -86,8 +62,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let message = `Request failed (${response.status})`;
     let fieldErrors: Record<string, string> = {};
     try {
-      const body = (await response.json()) as ErrorBody;
-      message = parseErrorDetail(body, message);
+      const body = (await response.json()) as ApiErrorBody;
+      message = parseApiErrorDetail(body, message);
       fieldErrors = parseFieldErrors(body);
     } catch {
       // Preserve HTTP status fallback when response is not JSON.
@@ -122,8 +98,8 @@ async function fetchBlob(path: string): Promise<{ blob: Blob; disposition: strin
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     try {
-      const body = (await response.json()) as ErrorBody;
-      message = parseErrorDetail(body, message);
+      const body = (await response.json()) as ApiErrorBody;
+      message = parseApiErrorDetail(body, message);
     } catch {
       // Preserve HTTP status fallback.
     }

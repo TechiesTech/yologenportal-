@@ -8,6 +8,7 @@ import CandidatesPanel from "../features/candidates/CandidatesPanel";
 import Overview from "../features/dashboard/Overview";
 import EmployeesPanel from "../features/employees/EmployeesPanel";
 import JobsPanel from "../features/jobs/JobsPanel";
+import PostersPanel from "../features/posters/PostersPanel";
 import Toast from "../features/ui/Toast";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
@@ -53,7 +54,7 @@ export default function App() {
   if (!profile) return <AuthScreen onLogin={setProfile} />;
 
   const isAdmin = profile.role === "admin";
-  const pageTitle = page === "overview" ? "Overview" : page === "jobs" ? "Opportunities" : page === "candidates" ? "Candidates" : "Employees";
+  const pageTitle = page === "overview" ? "Overview" : page === "jobs" ? "Opportunities" : page === "candidates" ? "Candidates" : page === "posters" ? "Posters" : "Employees";
   const navigate = (next: PortalPage) => {
     setPage(next);
     setMobileOpen(false);
@@ -69,6 +70,7 @@ export default function App() {
           {page === "jobs" && <JobsPanel isAdmin={isAdmin} notify={notify} />}
           {page === "candidates" && <CandidatesPanel profile={profile} notify={notify} />}
           {page === "employees" && isAdmin && <EmployeesPanel notify={notify} />}
+          {page === "posters" && isAdmin && <PostersPanel notify={notify} />}
         </div>
       </main>
       {passwordOpen && <PasswordDialog onClose={() => setPasswordOpen(false)} onChanged={() => { signOut(); notify("Password updated. Sign in again with your new password."); }} />}

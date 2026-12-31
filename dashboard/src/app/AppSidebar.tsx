@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, LayoutDashboard, LogOut, UserRound, UsersRound, X } from "lucide-react";
+import { BriefcaseBusiness, Images, LayoutDashboard, LogOut, UserRound, UsersRound, X } from "lucide-react";
 import type { PortalPage, Profile } from "../shared/types";
 
 interface Props {
@@ -17,6 +17,7 @@ export default function AppSidebar({ profile, page, isAdmin, mobileOpen, onNavig
     { page: "jobs" as PortalPage, label: "Opportunities", icon: BriefcaseBusiness },
     { page: "candidates" as PortalPage, label: "Candidates", icon: UserRound },
     ...(isAdmin ? [{ page: "employees" as PortalPage, label: "Employees", icon: UsersRound }] : []),
+    ...(isAdmin ? [{ page: "posters" as PortalPage, label: "Posters", icon: Images }] : []),
   ];
 
   return (

@@ -2,7 +2,7 @@ export type UserRole = "admin" | "employee" | "counsellor";
 export type JobStatus = "Open" | "On Hold" | "Closed";
 export type EmployeeStatus = "pending" | "active" | "rejected" | "disabled";
 export type EmployeeRole = "employee" | "counsellor";
-export type PortalPage = "overview" | "jobs" | "candidates" | "employees";
+export type PortalPage = "overview" | "jobs" | "candidates" | "employees" | "posters";
 export type CandidateDocumentType =
   | "passport_front"
   | "passport_back"
@@ -72,6 +72,47 @@ export interface Job {
   age_limit?: string;
   gender?: "Male" | "Female" | "Any";
   source?: "manual" | "sheet";
+}
+
+export interface PosterTheme {
+  primary: string;
+  background: string;
+  text: string;
+}
+
+export interface Poster {
+  id: string;
+  country: string;
+  category: string;
+  title: string;
+  image: string;
+  description: string;
+  details: PosterDetails | string[];
+  theme: PosterTheme;
+  theme_source: "auto" | "manual";
+  is_visible: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PosterDetails {
+  role: string;
+  age_limit: string;
+  salary: string;
+  accommodation_food: "Provided" | "Not provided";
+  duty: string;
+  processing_time: string;
+}
+
+export interface PosterInput {
+  country: string;
+  category: string;
+  title: string;
+  description: string;
+  details: PosterDetails;
+  theme: PosterTheme | null;
+  sort_order: number;
 }
 
 export interface Employee {
