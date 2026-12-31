@@ -3,13 +3,15 @@ from typing import Literal
 from bson import ObjectId
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.poster_schema import PosterDetails
+
 class Poster(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     country: str
     category: str
     title: str
     description: str
-    details: list[str]
+    details: PosterDetails
     theme: dict[str, str]
     theme_source: Literal["auto", "manual"]
     image: dict[str, str]
